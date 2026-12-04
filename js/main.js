@@ -11,7 +11,9 @@
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
-    mobileNavigationScrollSpeed: 1,
+    mobileNavigationMomentumDamping: 5.5,
+    mobileNavigationMomentumMinimumSpeed: 30,
+    mobileNavigationScrollSpeed: 1.2,
     mobileThrowMaximumSpeed: 700,
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 0.85,
@@ -38,7 +40,6 @@
     throwMaximumSpeed: 600,
     throwRecoveryDuration: 2200,
     throwSpeedScale: 0.6,
-    touchScrollThreshold: 8,
     transformPrecision: 2,
   });
 
@@ -100,11 +101,14 @@
     logoFadeStarted: false,
     navigationFrame: null,
     navigationMovement: 0,
+    navigationMomentumFrame: null,
+    navigationMomentumTimestamp: 0,
+    navigationMomentumVelocityY: 0,
     navigationOffsetY: 0,
     navigationReleaseTimer: null,
     navigationTouchIsScrolling: false,
-    navigationTouchStartX: 0,
-    navigationTouchStartY: 0,
+    navigationTouchTimestamp: 0,
+    navigationTouchVelocityY: 0,
     navigationTouchY: null,
     needsMeasure: true,
   };
@@ -207,6 +211,47 @@
     }
   }
 
+  // Stops a currently gliding navigation movement.
+  function stopNavigationMomentum() {
+    if (state.navigationMomentumFrame !== null) {
+      window.cancelAnimationFrame(state.navigationMomentumFrame);
+      state.navigationMomentumFrame = null;
+    }
+    state.navigationMomentumVelocityY = 0;
+  }
+
+  // Continues a released touch swipe with decaying navigation momentum.
+  function animateNavigationMomentum(timestamp) {
+    const elapsed = state.navigationMomentumTimestamp
+      ? (timestamp - state.navigationMomentumTimestamp) / 1000
+      : 0;
+
+    state.navigationMomentumTimestamp = timestamp;
+    scheduleNavigationMovement(state.navigationMomentumVelocityY * elapsed);
+    state.navigationMomentumVelocityY *= Math.exp(
+      -CONFIG.mobileNavigationMomentumDamping * elapsed,
+    );
+    if (Math.abs(state.navigationMomentumVelocityY)
+      < CONFIG.mobileNavigationMomentumMinimumSpeed) {
+      state.navigationMomentumFrame = null;
+      scheduleNavigationRebound();
+      return;
+    }
+    state.navigationMomentumFrame = window.requestAnimationFrame(animateNavigationMomentum);
+  }
+
+  // Starts navigation momentum from the last measured touch velocity.
+  function startNavigationMomentum() {
+    if (Math.abs(state.navigationTouchVelocityY)
+      < CONFIG.mobileNavigationMomentumMinimumSpeed) {
+      scheduleNavigationRebound();
+      return;
+    }
+    state.navigationMomentumVelocityY = state.navigationTouchVelocityY;
+    state.navigationMomentumTimestamp = 0;
+    state.navigationMomentumFrame = window.requestAnimationFrame(animateNavigationMomentum);
+  }
+
   // Returns elastic navigation to its resting edge inset after scrolling ends.
   function reboundNavigation() {
     state.navigationReleaseTimer = null;
@@ -255,16 +300,21 @@
       distance *= getViewport().height;
     }
     event.preventDefault();
+    stopNavigationMomentum();
     scheduleNavigationMovement(-distance * CONFIG.navigationScrollSpeed);
     scheduleNavigationRebound();
   }
 
-  // Begins a touch gesture that may become a navigation scroll.
+  // Begins a touch gesture outside a logo or navigation control.
   function handleTouchStart(event) {
     const target = event.target;
 
-    if (isGlassExpanded() || event.touches.length !== 1
-      || (target instanceof Element && target.closest(".site-navigation"))) {
+    if (isGlassExpanded()) {
+      return;
+    }
+    stopNavigationMomentum();
+    if (event.touches.length !== 1
+      || (target instanceof Element && target.closest(".bouncing-logo, .site-navigation"))) {
       return;
     }
     if (state.navigationReleaseTimer !== null) {
@@ -272,44 +322,46 @@
       state.navigationReleaseTimer = null;
     }
     state.navigationTouchY = event.touches[0].clientY;
-    state.navigationTouchStartX = event.touches[0].clientX;
-    state.navigationTouchStartY = event.touches[0].clientY;
     state.navigationTouchIsScrolling = false;
+    state.navigationTouchTimestamp = event.timeStamp;
+    state.navigationTouchVelocityY = 0;
   }
 
-  // Moves navigation with a vertical single-finger swipe.
+  // Moves navigation with a background single-finger swipe.
   function handleTouchMove(event) {
     if (state.navigationTouchY === null || event.touches.length !== 1) {
       return;
     }
     const touchY = event.touches[0].clientY;
-    const touchX = event.touches[0].clientX;
-    const totalX = touchX - state.navigationTouchStartX;
-    const totalY = touchY - state.navigationTouchStartY;
+    const distance = touchY - state.navigationTouchY;
+    const elapsed = (event.timeStamp - state.navigationTouchTimestamp) / 1000;
 
-    if (state.draggedLogo && !state.navigationTouchIsScrolling) {
-      if (Math.abs(totalY) <= CONFIG.touchScrollThreshold || Math.abs(totalY) <= Math.abs(totalX)) {
-        return;
-      }
-      releaseLogoDrag(state.draggedLogo);
-      state.navigationTouchIsScrolling = true;
-    }
     if (!state.navigationTouchIsScrolling) {
       state.navigationTouchIsScrolling = true;
     }
 
     event.preventDefault();
+    if (elapsed > 0) {
+      state.navigationTouchVelocityY = (distance / elapsed) * CONFIG.mobileNavigationScrollSpeed;
+      state.navigationTouchTimestamp = event.timeStamp;
+    }
     scheduleNavigationMovement(
-      (touchY - state.navigationTouchY) * CONFIG.mobileNavigationScrollSpeed,
+      distance * CONFIG.mobileNavigationScrollSpeed,
     );
     state.navigationTouchY = touchY;
   }
 
   // Clears the active touch-scroll position.
   function handleTouchEnd() {
+    const shouldGlide = state.navigationTouchIsScrolling;
+
     state.navigationTouchY = null;
     state.navigationTouchIsScrolling = false;
-    scheduleNavigationRebound();
+    if (shouldGlide) {
+      startNavigationMomentum();
+    } else {
+      scheduleNavigationRebound();
+    }
   }
 
   // Maps a progress point between a button and viewport onto a rounded clip path.
