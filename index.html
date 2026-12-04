@@ -1,63 +1,53 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Alex Schenk: brand strategy and design portfolio." />
-    <meta property="og:title" content="Alex Schenk" />
-    <meta property="og:description" content="Alex Schenk: brand strategy and design portfolio." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://schenksalot.com" />
-    <meta name="theme-color" content="#ffffff" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='white'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='Arial,sans-serif' font-size='44' font-weight='700' fill='black'%3EA%3C/text%3E%3C/svg%3E" />
-    <link rel="preload" as="font" href="assets/fonts/Beroga.ttf" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="css/styles.css" />
-    <!-- Prevent a first-paint flash before the return-frame animation begins. -->
-    <script>try{var s=sessionStorage.getItem('frameReturn');if(s){var d=JSON.parse(s);document.documentElement.classList.add('is-returning');if(d&&d.project)document.documentElement.dataset.returning=d.project;}}catch(e){}</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Alex Schenk</title>
-  </head>
-  <body class="home-page">
-    <header class="site-header">
-      <a id="site-name" href="index.html">
-        alex schenk
-      </a>
-      <nav aria-label="Primary">
-        <a href="about.html">About</a>
-        <a href="contact.html">Contact</a>
-      </nav>
-    </header>
-    <main class="project-viewport">
-      <div class="project-grid">
-        <a class="project-block" data-project="wikipedia" href="wikipedia.html">
-          <div class="project-content">
-            <span class="project-label">Concept</span>
-            <h2>Wikipedia, by people</h2>
-            <p>[one-sentence problem]</p>
-          </div>
-        </a>
-        <a class="project-block" data-project="melone" href="melone-hatley.html">
-          <div class="project-content">
-            <span class="project-label">Client work</span>
-            <h2>Boring legal ads</h2>
-            <p>[one-sentence problem]</p>
-          </div>
-        </a>
-        <a class="project-block" data-project="phrases" href="phrases.html">
-          <div class="project-content">
-            <span class="project-label">Band</span>
-            <h2>Phrases</h2>
-            <p>[one-sentence problem]</p>
-          </div>
-        </a>
-        <a class="project-block" data-project="homeless" href="help-the-homeless.html">
-          <div class="project-content">
-            <span class="project-label">Concept</span>
-            <h2>How you help</h2>
-            <p>[one-sentence problem]</p>
-          </div>
-        </a>
-      </div>
-    </main>
+    <link rel="stylesheet" href="css/styles.css">
     <script src="js/main.js" defer></script>
+  </head>
+  <body>
+    <nav class="site-navigation logo-sized" aria-label="Primary">
+      <button type="button">Work</button>
+      <button type="button">About</button>
+      <button type="button">Contact</button>
+    </nav>
+    <div class="bouncing-logo" data-logo="alex">
+      <picture>
+        <source
+          type="image/avif"
+          srcset="assets/img/alex-logo.avif"
+        >
+        <img
+          class="site-logo"
+          src="assets/img/alex-logo.png"
+          width="1894"
+          height="637"
+          alt="Alex"
+          draggable="false"
+          fetchpriority="high"
+        >
+      </picture>
+    </div>
+    <div class="bouncing-logo" data-logo="schenk">
+      <picture>
+        <source
+          type="image/avif"
+          srcset="assets/img/schenk-logo.avif"
+        >
+        <img
+          class="site-logo"
+          src="assets/img/schenk-logo.png"
+          width="3312"
+          height="647"
+          alt="Schenk"
+          draggable="false"
+        >
+      </picture>
+    </div>
+    <div class="glass-expansion" aria-hidden="true">
+      <button class="glass-back" type="button" tabindex="-1">Back</button>
+    </div>
   </body>
 </html>

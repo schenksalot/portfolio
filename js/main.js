@@ -1,302 +1,1018 @@
 (() => {
   "use strict";
 
-  /* CONFIG: shared timing values for the project-frame transition. */
-  const CONFIG = {
-    duration: 500,
-    easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-    touchFadeIn: 120,
-    revealFade: 150,
-  };
+  /* CONFIG: shared timing and collision values. */
+  const CONFIG = Object.freeze({
+    clickMovementThreshold: 4,
+    initialPlacementAttempts: 24,
+    maximumFrameDelta: 0.05,
+    minimumAngle: Math.PI / 6,
+    alexSpeed: 110,
+    cornerHoldProgress: 0.78,
+    cornerReleaseProgress: 0.93,
+    cornerReleaseRadius: 0.25,
+    cornerSettleProgress: 0.985,
+    cornerSettleRadius: 0.04,
+    glassExpansionDuration: 800,
+    glassExpansionEasing: "cubic-bezier(0.45, 0, 0.25, 1)",
+    impactMomentumRatio: 0.45,
+    impactRecoveryDuration: 1500,
+    impactSpeedScale: 0.5,
+    logoFadeMinimumDuration: 360,
+    minimumMomentumSpeed: 40,
+    momentumDamping: 0.75,
+    schenkSpeed: 90,
+    throwMaximumSpeed: 600,
+    throwRecoveryDuration: 2200,
+    throwSpeedScale: 0.6,
+    transformPrecision: 2,
+  });
 
-  /* constants for selectors, class names, and session storage. */
+  /* constants for selectors, class names, and CSS custom properties. */
   const SELECTORS = {
-    header: ".site-header",
-    grid: ".project-grid",
-    projectBlock: ".project-block",
-    projectViewport: ".project-viewport",
-    overlay: ".frame-overlay",
+    glassBack: ".glass-back",
+    image: "img",
+    glassExpansion: ".glass-expansion",
+    logo: ".bouncing-logo",
+    navigationButton: ".site-navigation button",
   };
   const CLASSES = {
-    landing: "is-landing",
-    returning: "is-returning",
+    dragging: "is-dragging",
+    faded: "is-faded",
+    moving: "is-moving",
+    expanded: "is-expanded",
+    visible: "is-visible",
   };
-  const STORAGE_KEY = "frameReturn";
+  const TOKENS = {
+    expansionShadowEnd: "--glass-expansion-shadow-end",
+    expansionShadowStart: "--glass-expansion-shadow-start",
+    inset: "--window-inset",
+    logoFadeDuration: "--logo-fade-duration",
+  };
   const root = document.documentElement;
+  const logoElements = Array.from(document.querySelectorAll(SELECTORS.logo));
+  const navigationButtons = Array.from(document.querySelectorAll(SELECTORS.navigationButton));
+  const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
+  const glassBack = document.querySelector(SELECTORS.glassBack);
   const reducedMotionQuery = window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : { matches: false };
-  let transitionRunning = false;
+  const state = {
+    dragHasMoved: false,
+    dragMovementX: 0,
+    dragMovementY: 0,
+    dragOffsetX: 0,
+    dragOffsetY: 0,
+    dragPointerId: null,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragVelocityX: 0,
+    dragVelocityY: 0,
+    dragVelocityTimestamp: 0,
+    dragVelocityXPosition: 0,
+    dragVelocityYPosition: 0,
+    draggedLogo: null,
+    expansionAnimation: null,
+    expandedButton: null,
+    frame: null,
+    initialized: false,
+    isGlassOpening: false,
+    lastTimestamp: 0,
+    logoFadeStarted: false,
+    needsMeasure: true,
+  };
+  const logos = logoElements.map((element) => ({
+    element,
+    height: 0,
+    maximumX: 0,
+    maximumY: 0,
+    speed: 0,
+    throwDuration: 0,
+    throwRecoveryDuration: 0,
+    throwSpeed: 0,
+    velocityX: 0,
+    velocityY: 0,
+    width: 0,
+    x: 0,
+    y: 0,
+  }));
 
   // Returns whether the visitor has asked for reduced motion.
   function prefersReducedMotion() {
     return reducedMotionQuery.matches;
   }
 
-  // Reads the project-owned color resolved by CSS.
-  function getProjectColor(element) {
-    return getComputedStyle(element).getPropertyValue("--c").trim();
+  // Reads the edge inset from the shared stylesheet.
+  function getInset() {
+    const inset = Number.parseFloat(getComputedStyle(root).getPropertyValue(TOKENS.inset));
+    return Number.isFinite(inset) ? inset : 0;
   }
 
-  // Finds the homepage project blocks only when they exist.
-  function getProjectBlocks() {
-    return Array.from(document.querySelectorAll(SELECTORS.projectBlock));
+  // Reads one computed glass-shadow token from the shared stylesheet.
+  function getGlassShadow(token) {
+    return getComputedStyle(root).getPropertyValue(token).trim();
   }
 
-  // Creates the fixed inset overlay with the project's CSS color.
-  function createOverlay(color) {
-    const overlay = document.createElement("div");
-    overlay.className = SELECTORS.overlay.slice(1);
-    overlay.setAttribute("aria-hidden", "true");
-    overlay.style.setProperty("--overlay-c", color);
-    document.body.append(overlay);
-    return overlay;
+  // Returns the fixed-position viewport dimensions.
+  function getViewport() {
+    const visualViewport = window.visualViewport;
+
+    return {
+      height: visualViewport ? visualViewport.height : document.documentElement.clientHeight,
+      width: visualViewport ? visualViewport.width : document.documentElement.clientWidth,
+    };
   }
 
-  // Removes transition elements and temporary landing state.
-  function cleanTransition() {
-    document.querySelectorAll(SELECTORS.overlay).forEach((overlay) => overlay.remove());
-    document.querySelectorAll("." + CLASSES.landing).forEach((block) => {
-      block.classList.remove(CLASSES.landing);
+  // Maps a progress point between a button and viewport onto a rounded clip path.
+  function getGlassClipPath(button, progress, radiusScale) {
+    const bounds = button.getBoundingClientRect();
+    const viewport = getViewport();
+    const remaining = 1 - progress;
+    const right = (viewport.width - bounds.right) * remaining;
+    const bottom = (viewport.height - bounds.bottom) * remaining;
+    const radius = Number.parseFloat(getComputedStyle(button).borderTopLeftRadius) * radiusScale;
+
+    return "inset(" + formatCoordinate(bounds.top * remaining) + "px "
+      + formatCoordinate(right) + "px " + formatCoordinate(bottom) + "px "
+      + formatCoordinate(bounds.left * remaining) + "px round "
+      + formatCoordinate(radius) + "px)";
+  }
+
+  // Sets a per-transition fade duration that ends with the glass animation.
+  function setLogoFadeDuration(duration) {
+    logos.forEach((logo) => {
+      logo.element.style.setProperty(TOKENS.logoFadeDuration, Math.max(0, duration) + "ms");
     });
-    document.querySelectorAll(SELECTORS.grid).forEach((grid) => {
-      grid.removeAttribute("aria-busy");
-    });
-    root.classList.remove(CLASSES.returning);
-    delete root.dataset.returning;
-    transitionRunning = false;
   }
 
-  // Reads the homepage's current project-list scroll position.
-  function getHomeScrollPosition() {
-    return document.querySelector(SELECTORS.projectViewport)?.scrollTop || 0;
+  // Restores the shared stylesheet duration for the returning logo fade.
+  function resetLogoFadeDuration() {
+    logos.forEach((logo) => logo.element.style.removeProperty(TOKENS.logoFadeDuration));
   }
 
-  // Restores the homepage project-list scroll position before measuring a tile.
-  function restoreHomeScrollPosition(scrollTop) {
-    const viewport = document.querySelector(SELECTORS.projectViewport);
-    const position = Number(scrollTop);
-    if (!viewport || !Number.isFinite(position)) {
+  // Starts the artwork fade once the glass fully contains both logo marks.
+  function hideLogos(duration) {
+    if (Number.isFinite(duration)) {
+      setLogoFadeDuration(duration);
+    }
+    logos.forEach((logo) => logo.element.classList.add(CLASSES.faded));
+    state.logoFadeStarted = true;
+  }
+
+  // Restores the artwork and restarts motion behind a closing glass view.
+  function showLogos() {
+    resetLogoFadeDuration();
+    logos.forEach((logo) => logo.element.classList.remove(CLASSES.faded));
+    state.logoFadeStarted = false;
+    state.needsMeasure = true;
+    start();
+  }
+
+  // Returns the current eased progress of the active glass expansion.
+  function getGlassExpansionProgress() {
+    const timing = state.expansionAnimation?.effect?.getComputedTiming?.();
+    const progress = timing?.progress;
+
+    return Number.isFinite(progress) ? progress : null;
+  }
+
+  // Returns whether an element's complete visual bounds are inside the expanding glass.
+  function isCoveredByGlass(element, button, progress) {
+    const buttonBounds = button.getBoundingClientRect();
+    const logoBounds = element.getBoundingClientRect();
+    const viewport = getViewport();
+    const remaining = 1 - progress;
+    const left = buttonBounds.left * remaining;
+    const top = buttonBounds.top * remaining;
+    const right = viewport.width - ((viewport.width - buttonBounds.right) * remaining);
+    const bottom = viewport.height - ((viewport.height - buttonBounds.bottom) * remaining);
+
+    return logoBounds.left >= left && logoBounds.top >= top
+      && logoBounds.right <= right && logoBounds.bottom <= bottom;
+  }
+
+  // Fades only after the expanding surface has fully covered both moving logos.
+  function fadeCoveredLogos() {
+    const progress = getGlassExpansionProgress();
+
+    if (!state.isGlassOpening || state.logoFadeStarted || progress === null || !state.expandedButton) {
       return;
     }
-    viewport.scrollTop = position;
-  }
-
-  // Stores the selected project and homepage position for the return transition.
-  function saveReturnState(index, project) {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-        index,
-        project,
-        scrollTop: getHomeScrollPosition(),
-      }));
-      return true;
-    } catch {
-      return false;
+    if (logos.every((logo) => isCoveredByGlass(logo.element, state.expandedButton, progress))) {
+      hideLogos(Math.max(
+        CONFIG.logoFadeMinimumDuration,
+        CONFIG.glassExpansionDuration - Number(state.expansionAnimation.currentTime),
+      ));
     }
   }
 
-  // Takes and clears the saved project state once.
-  function takeReturnState() {
-    try {
-      const value = sessionStorage.getItem(STORAGE_KEY);
-      sessionStorage.removeItem(STORAGE_KEY);
-      return value ? JSON.parse(value) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  // Produces the transform that maps the inset overlay to a project block.
-  function getBlockTransform(block, overlay) {
-    const blockRect = block.getBoundingClientRect();
-    const frameRect = overlay.getBoundingClientRect();
-    const x = blockRect.left - frameRect.left;
-    const y = blockRect.top - frameRect.top;
-    const scaleX = blockRect.width / frameRect.width;
-    const scaleY = blockRect.height / frameRect.height;
-    return "translate(" + x + "px, " + y + "px) scale(" + scaleX + ", " + scaleY + ")";
-  }
-
-  // Resolves once an animation finishes without surfacing cancellation errors.
-  function finish(animation) {
-    return animation.finished.catch(() => undefined);
-  }
-
-  // Starts the forward transition and navigates exactly once.
-  function runOpenTransition(link, index) {
-    const grid = link.closest(SELECTORS.grid);
-    const color = getProjectColor(link);
-    const overlay = createOverlay(color);
-    const from = getBlockTransform(link, overlay);
-    const isTouch = !window.matchMedia("(hover: hover)").matches;
-    let navigated = false;
-    let safetyTimer;
-
-    transitionRunning = true;
-    grid?.setAttribute("aria-busy", "true");
-    overlay.style.willChange = "transform";
-
-    const navigate = () => {
-      if (navigated) {
+  // Completes a glass animation and restores the steady visual state.
+  function finishGlassAnimation(animation, isOpening) {
+    animation.finished.catch(() => undefined).then(() => {
+      if (state.expansionAnimation !== animation) {
         return;
       }
-      navigated = true;
-      window.clearTimeout(safetyTimer);
-      overlay.style.willChange = "";
-      window.location.assign(link.href);
-    };
-
-    if (isTouch) {
-      overlay.style.opacity = "0";
-    }
-
-    const motion = overlay.animate(
-      [{ transform: from }, { transform: "none" }],
-      { duration: CONFIG.duration, easing: CONFIG.easing, fill: "forwards" },
-    );
-    const fade = isTouch
-      ? overlay.animate(
-        [{ opacity: 0 }, { opacity: 1 }],
-        { duration: CONFIG.touchFadeIn, easing: CONFIG.easing, fill: "forwards" },
-      )
-      : null;
-
-    safetyTimer = window.setTimeout(navigate, CONFIG.duration + 400);
-    Promise.all([finish(motion), fade ? finish(fade) : Promise.resolve()])
-      .then(navigate);
-
+      state.expansionAnimation = null;
+      state.isGlassOpening = false;
+      glassExpansion.style.willChange = "";
+      if (isOpening) {
+        glassExpansion.classList.add(CLASSES.expanded);
+        if (!state.logoFadeStarted) {
+          hideLogos(CONFIG.logoFadeMinimumDuration);
+        }
+        glassBack?.removeAttribute("tabindex");
+        stop();
+        glassBack?.focus();
+      }
+      if (!isOpening) {
+        glassExpansion.classList.remove(CLASSES.visible);
+        glassExpansion.setAttribute("aria-hidden", "true");
+        glassBack?.setAttribute("tabindex", "-1");
+        state.expandedButton?.focus();
+        state.expandedButton = null;
+      }
+      animation.cancel();
+    });
   }
 
-  // Intercepts eligible primary project activations for the transform transition.
-  function handleProjectClick(event, link, index) {
-    const modified = event.button !== 0
-      || event.metaKey
-      || event.ctrlKey
-      || event.shiftKey
-      || event.altKey;
-
-    if (modified || transitionRunning || prefersReducedMotion() || !("animate" in document.createElement("div"))) {
+  // Expands or contracts the liquid glass using the active button's bounds.
+  function animateGlass(button, isOpening) {
+    if (!glassExpansion || state.expansionAnimation || !("animate" in glassExpansion)) {
       return;
     }
+    const compactClipPath = getGlassClipPath(button, 0, 1);
+    const heldCornerClipPath = getGlassClipPath(button, CONFIG.cornerHoldProgress, 1);
+    const releasingCornerClipPath = getGlassClipPath(
+      button,
+      CONFIG.cornerReleaseProgress,
+      CONFIG.cornerReleaseRadius,
+    );
+    const settlingCornerClipPath = getGlassClipPath(
+      button,
+      CONFIG.cornerSettleProgress,
+      CONFIG.cornerSettleRadius,
+    );
+    const fullClipPath = "inset(0px 0px 0px 0px round 0px)";
+    const startingShadow = getGlassShadow(TOKENS.expansionShadowStart);
+    const endingShadow = getGlassShadow(TOKENS.expansionShadowEnd);
+    const frames = isOpening
+      ? [
+        { clipPath: compactClipPath, filter: startingShadow, offset: 0, opacity: 1 },
+        { clipPath: heldCornerClipPath, filter: startingShadow, offset: CONFIG.cornerHoldProgress, opacity: 1 },
+        { clipPath: releasingCornerClipPath, filter: endingShadow, offset: CONFIG.cornerReleaseProgress, opacity: 1 },
+        { clipPath: settlingCornerClipPath, filter: endingShadow, offset: CONFIG.cornerSettleProgress, opacity: 1 },
+        { clipPath: fullClipPath, filter: endingShadow, offset: 1, opacity: 1 },
+      ]
+      : [
+        { clipPath: fullClipPath, filter: endingShadow, offset: 0, opacity: 1 },
+        { clipPath: settlingCornerClipPath, filter: endingShadow, offset: 1 - CONFIG.cornerSettleProgress, opacity: 1 },
+        { clipPath: releasingCornerClipPath, filter: endingShadow, offset: 1 - CONFIG.cornerReleaseProgress, opacity: 1 },
+        { clipPath: heldCornerClipPath, filter: startingShadow, offset: 1 - CONFIG.cornerHoldProgress, opacity: 1 },
+        { clipPath: compactClipPath, filter: startingShadow, offset: 1, opacity: 1 },
+      ];
+
+    if (isOpening) {
+      state.expandedButton = button;
+      state.logoFadeStarted = false;
+      glassExpansion.classList.add(CLASSES.visible);
+      glassExpansion.setAttribute("aria-hidden", "false");
+    }
+    glassExpansion.style.willChange = "clip-path, filter";
+    const animation = glassExpansion.animate(frames, {
+      duration: CONFIG.glassExpansionDuration,
+      easing: CONFIG.glassExpansionEasing,
+      fill: "both",
+    });
+
+    state.isGlassOpening = isOpening;
+    state.expansionAnimation = animation;
+    finishGlassAnimation(animation, isOpening);
+  }
+
+  // Opens the glass or leaves it static for visitors who reduce motion.
+  function openGlass(button) {
+    if (!glassExpansion || state.expandedButton || state.expansionAnimation) {
+      return;
+    }
+    if (prefersReducedMotion() || !("animate" in glassExpansion)) {
+      state.expandedButton = button;
+      glassExpansion.classList.add(CLASSES.visible);
+      glassExpansion.classList.add(CLASSES.expanded);
+      glassExpansion.setAttribute("aria-hidden", "false");
+      glassBack?.removeAttribute("tabindex");
+      hideLogos(0);
+      stop();
+      glassBack?.focus();
+      return;
+    }
+    animateGlass(button, true);
+  }
+
+  // Closes the active expansion or removes it immediately with reduced motion.
+  function closeGlass() {
+    if (!glassExpansion || !state.expandedButton || state.expansionAnimation) {
+      return;
+    }
+    if (prefersReducedMotion() || !("animate" in glassExpansion)) {
+      glassExpansion.classList.remove(CLASSES.visible);
+      glassExpansion.classList.remove(CLASSES.expanded);
+      glassExpansion.setAttribute("aria-hidden", "true");
+      glassBack?.setAttribute("tabindex", "-1");
+      showLogos();
+      state.expandedButton.focus();
+      state.expandedButton = null;
+      return;
+    }
+    glassExpansion.classList.remove(CLASSES.expanded);
+    showLogos();
+    animateGlass(state.expandedButton, false);
+  }
+
+  // Opens the glass from the clicked navigation button.
+  function handleNavigationClick(event) {
+    openGlass(event.currentTarget);
+  }
+
+  // Closes the glass when its full-screen surface is clicked.
+  function handleGlassClick(event) {
+    if (event.target === glassExpansion) {
+      closeGlass();
+    }
+  }
+
+  // Returns from a full-screen glass view through its dedicated control.
+  function handleGlassBackClick() {
+    closeGlass();
+  }
+
+  // Closes the glass with the conventional keyboard escape route.
+  function handleKeydown(event) {
+    if (event.key === "Escape") {
+      closeGlass();
+    }
+  }
+
+  // Formats transform values without long floating-point strings.
+  function formatCoordinate(value) {
+    return value.toFixed(CONFIG.transformPrecision);
+  }
+
+  // Paints one logo at its current coordinates.
+  function renderLogo(logo) {
+    logo.element.style.transform = "translate3d(" + formatCoordinate(logo.x) + "px, "
+      + formatCoordinate(logo.y) + "px, 0)";
+  }
+
+  // Paints every logo at its current coordinates.
+  function renderLogos() {
+    logos.forEach(renderLogo);
+  }
+
+  // Keeps a value inside the supplied range.
+  function clamp(value, minimum, maximum) {
+    return Math.min(Math.max(value, minimum), maximum);
+  }
+
+  // Returns one randomized velocity with the shared movement speed.
+  function getRandomVelocity(speed) {
+    const angleRange = (Math.PI / 2) - (CONFIG.minimumAngle * 2);
+    const angle = CONFIG.minimumAngle + (Math.random() * angleRange);
+    const horizontalSign = Math.random() < 0.5 ? -1 : 1;
+    const verticalSign = Math.random() < 0.5 ? -1 : 1;
+
+    return {
+      velocityX: Math.cos(angle) * speed * horizontalSign,
+      velocityY: Math.sin(angle) * speed * verticalSign,
+    };
+  }
+
+  // Returns the configured autonomous speed for one logo mark.
+  function getLogoSpeed(logo) {
+    return logo.element.dataset.logo === "alex" ? CONFIG.alexSpeed : CONFIG.schenkSpeed;
+  }
+
+  // Measures one logo's viewport travel bounds.
+  function measureLogo(logo, viewport, inset) {
+    const bounds = logo.element.getBoundingClientRect();
+
+    logo.width = bounds.width;
+    logo.height = bounds.height;
+    logo.maximumX = Math.max(inset, viewport.width - logo.width - inset);
+    logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
+  }
+
+  // Returns whether two rectangular logo boxes overlap.
+  function overlaps(first, second) {
+    return first.x < second.x + second.width
+      && first.x + first.width > second.x
+      && first.y < second.y + second.height
+      && first.y + first.height > second.y;
+  }
+
+  // Returns whether two logo boxes meet or overlap at any edge.
+  function touchesOrOverlaps(first, second) {
+    return first.x <= second.x + second.width
+      && first.x + first.width >= second.x
+      && first.y <= second.y + second.height
+      && first.y + first.height >= second.y;
+  }
+
+  // Returns the first point where a dragged logo's path meets another logo.
+  function getDragCollisionProgress(logo, other, nextX, nextY) {
+    const distanceX = nextX - logo.x;
+    const distanceY = nextY - logo.y;
+    const centerX = (other.x + (other.width / 2)) - (logo.x + (logo.width / 2));
+    const centerY = (other.y + (other.height / 2)) - (logo.y + (logo.height / 2));
+    const minimumX = other.x - logo.width;
+    const maximumX = other.x + other.width;
+    const minimumY = other.y - logo.height;
+    const maximumY = other.y + other.height;
+    const xTimes = getSweepTimes(logo.x, distanceX, minimumX, maximumX);
+    const yTimes = getSweepTimes(logo.y, distanceY, minimumY, maximumY);
+
+    if (touchesOrOverlaps(logo, other) && ((distanceX * centerX) + (distanceY * centerY)) <= 0) {
+      return null;
+    }
+    if (!xTimes || !yTimes) {
+      return null;
+    }
+    const entry = Math.max(xTimes.entry, yTimes.entry);
+    const exit = Math.min(xTimes.exit, yTimes.exit);
+
+    if (entry > exit || exit < 0 || entry > 1) {
+      return null;
+    }
+    return clamp(entry, 0, 1);
+  }
+
+  // Returns entry and exit times for one axis of a swept collision path.
+  function getSweepTimes(position, distance, minimum, maximum) {
+    if (distance === 0) {
+      return position >= minimum && position <= maximum
+        ? { entry: -Infinity, exit: Infinity }
+        : null;
+    }
+    const first = (minimum - position) / distance;
+    const second = (maximum - position) / distance;
+
+    return { entry: Math.min(first, second), exit: Math.max(first, second) };
+  }
+
+  // Returns how much of a translation a logo can make before it reaches an edge.
+  function getTravelLimit(logo, distanceX, distanceY) {
+    let limit = 1;
+
+    if (distanceX > 0) {
+      limit = Math.min(limit, (logo.maximumX - logo.x) / distanceX);
+    } else if (distanceX < 0) {
+      limit = Math.min(limit, (logo.x - getInset()) / -distanceX);
+    }
+    if (distanceY > 0) {
+      limit = Math.min(limit, (logo.maximumY - logo.y) / distanceY);
+    } else if (distanceY < 0) {
+      limit = Math.min(limit, (logo.y - getInset()) / -distanceY);
+    }
+    return clamp(limit, 0, 1);
+  }
+
+  // Pushes a touching pair together without letting either mark cross a window edge.
+  function pushLogoPair(logo, other, distanceX, distanceY) {
+    const limit = Math.min(
+      getTravelLimit(logo, distanceX, distanceY),
+      getTravelLimit(other, distanceX, distanceY),
+    );
+    const movementX = distanceX * limit;
+    const movementY = distanceY * limit;
+
+    logo.x += movementX;
+    logo.y += movementY;
+    other.x += movementX;
+    other.y += movementY;
+  }
+
+  // Picks a randomized starting point that avoids already placed logos when possible.
+  function placeLogo(logo, placed, inset) {
+    let attempt = 0;
+
+    do {
+      logo.x = inset + (Math.random() * (logo.maximumX - inset));
+      logo.y = inset + (Math.random() * (logo.maximumY - inset));
+      attempt += 1;
+    } while (attempt < CONFIG.initialPlacementAttempts && placed.some((other) => overlaps(logo, other)));
+  }
+
+  // Returns a randomized coordinate inside the supplied range.
+  function getRandomCoordinate(minimum, maximum) {
+    return minimum + (Math.random() * Math.max(0, maximum - minimum));
+  }
+
+  // Places the first-name mark fully above the last-name mark when space permits.
+  function placeNamesByHeight(alex, schenk, inset) {
+    const alexMaximumY = Math.min(alex.maximumY, schenk.maximumY - alex.height);
+
+    if (alexMaximumY < inset) {
+      return false;
+    }
+    alex.x = getRandomCoordinate(inset, alex.maximumX);
+    alex.y = getRandomCoordinate(inset, alexMaximumY);
+    schenk.x = getRandomCoordinate(inset, schenk.maximumX);
+    schenk.y = getRandomCoordinate(alex.y + alex.height, schenk.maximumY);
+    return true;
+  }
+
+  // Sets randomized, non-overlapping positions and shared-speed directions.
+  function initializeLogos(inset) {
+    const alex = logos.find((logo) => logo.element.dataset.logo === "alex");
+    const schenk = logos.find((logo) => logo.element.dataset.logo === "schenk");
+    const placed = [];
+
+    logos.forEach((logo) => {
+      const speed = getLogoSpeed(logo);
+      const velocity = getRandomVelocity(speed);
+
+      logo.speed = speed;
+      logo.velocityX = velocity.velocityX;
+      logo.velocityY = velocity.velocityY;
+    });
+    if (!alex || !schenk || !placeNamesByHeight(alex, schenk, inset)) {
+      logos.forEach((logo) => {
+        placeLogo(logo, placed, inset);
+        placed.push(logo);
+      });
+    }
+    state.initialized = true;
+  }
+
+  // Refreshes size bounds after a layout change.
+  function measure() {
+    const inset = getInset();
+    const viewport = getViewport();
+
+    logos.forEach((logo) => measureLogo(logo, viewport, inset));
+    if (!state.initialized) {
+      initializeLogos(inset);
+    } else {
+      logos.forEach((logo) => {
+        logo.x = clamp(logo.x, inset, logo.maximumX);
+        logo.y = clamp(logo.y, inset, logo.maximumY);
+      });
+    }
+    state.needsMeasure = false;
+    renderLogos();
+  }
+
+  // Moves one coordinate and reflects it from its permitted edges.
+  function advanceAxis(position, velocity, distance, minimum, maximum) {
+    if (minimum === maximum) {
+      return { position: minimum, velocity };
+    }
+    let nextPosition = position + (velocity * distance);
+    let nextVelocity = velocity;
+
+    if (nextPosition < minimum) {
+      nextPosition = minimum + (minimum - nextPosition);
+      nextVelocity = Math.abs(nextVelocity);
+    } else if (nextPosition > maximum) {
+      nextPosition = maximum - (nextPosition - maximum);
+      nextVelocity = -Math.abs(nextVelocity);
+    }
+    return { position: nextPosition, velocity: nextVelocity };
+  }
+
+  // Advances one logo within its measured window boundaries.
+  function advanceLogo(logo, elapsed, inset) {
+    settleLogoMomentum(logo, elapsed);
+    const horizontal = advanceAxis(logo.x, logo.velocityX, elapsed, inset, logo.maximumX);
+    const vertical = advanceAxis(logo.y, logo.velocityY, elapsed, inset, logo.maximumY);
+
+    logo.x = horizontal.position;
+    logo.y = vertical.position;
+    logo.velocityX = horizontal.velocity;
+    logo.velocityY = vertical.velocity;
+  }
+
+  // Settles a thrown logo from its swipe speed back to its configured speed.
+  function settleLogoMomentum(logo, elapsed) {
+    if (logo.throwDuration <= 0) {
+      return;
+    }
+    logo.throwDuration = Math.max(0, logo.throwDuration - (elapsed * 1000));
+    const currentSpeed = Math.hypot(logo.velocityX, logo.velocityY);
+    const elapsedProgress = 1 - (logo.throwDuration / logo.throwRecoveryDuration);
+    const fullDecay = 1 - Math.exp(-CONFIG.momentumDamping);
+    const decay = (1 - Math.exp(-CONFIG.momentumDamping * elapsedProgress)) / fullDecay;
+    const targetSpeed = logo.throwSpeed + ((logo.speed - logo.throwSpeed) * decay);
+
+    if (currentSpeed > 0) {
+      logo.velocityX = (logo.velocityX / currentSpeed) * targetSpeed;
+      logo.velocityY = (logo.velocityY / currentSpeed) * targetSpeed;
+    }
+  }
+
+  // Transfers an active throw's momentum to the logo it strikes.
+  function transferThrowMomentum(first, second) {
+    const firstSpeed = Math.hypot(first.velocityX, first.velocityY);
+    const secondSpeed = Math.hypot(second.velocityX, second.velocityY);
+    const firstIsSource = first.throwDuration > 0
+      && (second.throwDuration === 0 || firstSpeed >= secondSpeed);
+    const secondIsSource = second.throwDuration > 0 && !firstIsSource;
+
+    if (!firstIsSource && !secondIsSource) {
+      return;
+    }
+    const source = firstIsSource ? first : second;
+    const recipient = source === first ? second : first;
+    const sourceSpeed = Math.hypot(source.velocityX, source.velocityY);
+    const recipientSpeed = clamp(
+      sourceSpeed * CONFIG.impactMomentumRatio,
+      CONFIG.minimumMomentumSpeed,
+      CONFIG.throwMaximumSpeed,
+    );
+    const currentSpeed = Math.hypot(recipient.velocityX, recipient.velocityY);
+
+    if (currentSpeed > 0) {
+      recipient.velocityX = (recipient.velocityX / currentSpeed) * recipientSpeed;
+      recipient.velocityY = (recipient.velocityY / currentSpeed) * recipientSpeed;
+    }
+    recipient.throwDuration = CONFIG.impactRecoveryDuration;
+    recipient.throwRecoveryDuration = CONFIG.impactRecoveryDuration;
+    recipient.throwSpeed = recipientSpeed;
+  }
+
+  // Redirects a drag collision so the struck logo follows the drag direction.
+  function redirectDragCollision(dragged, other) {
+    const awayX = (other.x + (other.width / 2)) - (dragged.x + (dragged.width / 2));
+    const awayY = (other.y + (other.height / 2)) - (dragged.y + (dragged.height / 2));
+    let directionX = state.dragMovementX;
+    let directionY = state.dragMovementY;
+
+    if ((directionX * awayX) + (directionY * awayY) <= 0) {
+      directionX = awayX;
+      directionY = awayY;
+    }
+    const magnitude = Math.hypot(directionX, directionY) || 1;
+    const impactSpeed = clamp(
+      Math.hypot(state.dragVelocityX, state.dragVelocityY) * CONFIG.impactSpeedScale,
+      CONFIG.minimumMomentumSpeed,
+      CONFIG.throwMaximumSpeed,
+    );
+
+    other.velocityX = (directionX / magnitude) * impactSpeed;
+    other.velocityY = (directionY / magnitude) * impactSpeed;
+    other.throwDuration = CONFIG.impactRecoveryDuration;
+    other.throwRecoveryDuration = CONFIG.impactRecoveryDuration;
+    other.throwSpeed = impactSpeed;
+    dragged.velocityX = (-directionX / magnitude) * dragged.speed;
+    dragged.velocityY = (-directionY / magnitude) * dragged.speed;
+  }
+
+  // Separates two colliding logos and redirects their collision axes outward.
+  function resolveCollision(first, second, inset) {
+    if (!overlaps(first, second)) {
+      return;
+    }
+    const overlapX = Math.min(first.x + first.width, second.x + second.width)
+      - Math.max(first.x, second.x);
+    const overlapY = Math.min(first.y + first.height, second.y + second.height)
+      - Math.max(first.y, second.y);
+    const firstCenterX = first.x + (first.width / 2);
+    const secondCenterX = second.x + (second.width / 2);
+    const firstCenterY = first.y + (first.height / 2);
+    const secondCenterY = second.y + (second.height / 2);
+
+    if (state.draggedLogo === first || state.draggedLogo === second) {
+      const dragged = state.draggedLogo;
+      const other = dragged === first ? second : first;
+
+      redirectDragCollision(dragged, other);
+
+      if (overlapX < overlapY) {
+        other.x = clamp(
+          dragged.x + (other.x < dragged.x ? -other.width : dragged.width),
+          inset,
+          other.maximumX,
+        );
+      } else {
+        other.y = clamp(
+          dragged.y + (other.y < dragged.y ? -other.height : dragged.height),
+          inset,
+          other.maximumY,
+        );
+      }
+      return;
+    }
+
+    if (overlapX < overlapY) {
+      const separation = overlapX / 2;
+      const firstIsLeft = firstCenterX < secondCenterX
+        || (firstCenterX === secondCenterX && first.velocityX <= second.velocityX);
+
+      first.x = clamp(
+        first.x + (firstIsLeft ? -separation : separation),
+        inset,
+        first.maximumX,
+      );
+      second.x = clamp(
+        second.x + (firstIsLeft ? separation : -separation),
+        inset,
+        second.maximumX,
+      );
+      first.velocityX = firstIsLeft ? -Math.abs(first.velocityX) : Math.abs(first.velocityX);
+      second.velocityX = firstIsLeft ? Math.abs(second.velocityX) : -Math.abs(second.velocityX);
+      transferThrowMomentum(first, second);
+      return;
+    }
+    const separation = overlapY / 2;
+    const firstIsAbove = firstCenterY < secondCenterY
+      || (firstCenterY === secondCenterY && first.velocityY <= second.velocityY);
+
+    first.y = clamp(
+      first.y + (firstIsAbove ? -separation : separation),
+      inset,
+      first.maximumY,
+    );
+    second.y = clamp(
+      second.y + (firstIsAbove ? separation : -separation),
+      inset,
+      second.maximumY,
+    );
+    first.velocityY = firstIsAbove ? -Math.abs(first.velocityY) : Math.abs(first.velocityY);
+    second.velocityY = firstIsAbove ? Math.abs(second.velocityY) : -Math.abs(second.velocityY);
+    transferThrowMomentum(first, second);
+  }
+
+  // Resolves every unique pair of logo collisions.
+  function resolveCollisions(inset) {
+    logos.forEach((first, index) => {
+      logos.slice(index + 1).forEach((second) => resolveCollision(first, second, inset));
+    });
+  }
+
+  // Releases direct pointer control and returns a logo to autonomous motion.
+  function releaseLogoDrag(logo) {
+    if (state.draggedLogo !== logo) {
+      return;
+    }
+    const pointerId = state.dragPointerId;
+
+    state.draggedLogo = null;
+    state.dragPointerId = null;
+    state.dragHasMoved = false;
+    state.dragMovementX = 0;
+    state.dragMovementY = 0;
+    logo.element.classList.remove(CLASSES.dragging);
+    if (pointerId !== null && logo.element.hasPointerCapture?.(pointerId)) {
+      logo.element.releasePointerCapture?.(pointerId);
+    }
+  }
+
+  // Starts direct pointer control while preserving the pointer's grab offset.
+  function handleLogoPointerDown(event, logo) {
+    if (event.button !== 0 || state.draggedLogo) {
+      return;
+    }
+    const bounds = logo.element.getBoundingClientRect();
 
     event.preventDefault();
-    if (!saveReturnState(index, link.dataset.project)) {
-      window.location.assign(link.href);
-      return;
-    }
-    runOpenTransition(link, index);
+    state.draggedLogo = logo;
+    state.dragPointerId = event.pointerId;
+    state.dragHasMoved = false;
+    state.dragOffsetX = event.clientX - bounds.left;
+    state.dragOffsetY = event.clientY - bounds.top;
+    state.dragStartX = event.clientX;
+    state.dragStartY = event.clientY;
+    state.dragVelocityX = 0;
+    state.dragVelocityY = 0;
+    state.dragVelocityTimestamp = event.timeStamp;
+    state.dragVelocityXPosition = event.clientX;
+    state.dragVelocityYPosition = event.clientY;
+    logo.element.classList.add(CLASSES.dragging);
+    logo.element.setPointerCapture?.(event.pointerId);
   }
 
-  // Plays the reverse transition after returning to the homepage.
-  function runReturnTransition(event) {
-    const blocks = getProjectBlocks();
-
-    if (event?.persisted) {
-      cleanTransition();
-    }
-
-    if (!blocks.length) {
+  // Moves the selected logo directly and applies any resulting collision response.
+  function handleLogoPointerMove(event, logo) {
+    if (state.draggedLogo !== logo || state.dragPointerId !== event.pointerId) {
       return;
     }
+    const inset = getInset();
+    const nextX = clamp(event.clientX - state.dragOffsetX, inset, logo.maximumX);
+    const nextY = clamp(event.clientY - state.dragOffsetY, inset, logo.maximumY);
+    const other = logos.find((candidate) => candidate !== logo);
+    const collisionProgress = other
+      ? getDragCollisionProgress(logo, other, nextX, nextY)
+      : null;
+    const movementX = nextX - logo.x;
+    const movementY = nextY - logo.y;
 
-    if (transitionRunning) {
+    event.preventDefault();
+    state.dragMovementX = movementX;
+    state.dragMovementY = movementY;
+    const elapsed = (event.timeStamp - state.dragVelocityTimestamp) / 1000;
+    const finalDistanceX = event.clientX - state.dragVelocityXPosition;
+    const finalDistanceY = event.clientY - state.dragVelocityYPosition;
+
+    if (elapsed > 0 && (finalDistanceX !== 0 || finalDistanceY !== 0)) {
+      state.dragVelocityX = finalDistanceX / elapsed;
+      state.dragVelocityY = finalDistanceY / elapsed;
+      state.dragVelocityTimestamp = event.timeStamp;
+      state.dragVelocityXPosition = event.clientX;
+      state.dragVelocityYPosition = event.clientY;
+    }
+    if (Math.hypot(event.clientX - state.dragStartX, event.clientY - state.dragStartY)
+      > CONFIG.clickMovementThreshold) {
+      state.dragHasMoved = true;
+    }
+    if (collisionProgress === null) {
+      logo.x = nextX;
+      logo.y = nextY;
+    } else {
+      logo.x += movementX * collisionProgress;
+      logo.y += movementY * collisionProgress;
+      pushLogoPair(logo, other, movementX * (1 - collisionProgress), movementY * (1 - collisionProgress));
+      redirectDragCollision(logo, other);
+    }
+    resolveCollisions(inset);
+    renderLogos();
+  }
+
+  // Returns a dragged logo to its regular, speed-constrained motion.
+  function handleLogoPointerUp(event, logo) {
+    if (state.draggedLogo !== logo || state.dragPointerId !== event.pointerId) {
       return;
     }
+    const elapsed = (event.timeStamp - state.dragVelocityTimestamp) / 1000;
+    const finalDistanceX = event.clientX - state.dragVelocityXPosition;
+    const finalDistanceY = event.clientY - state.dragVelocityYPosition;
 
-    const state = takeReturnState();
-    if (!state || prefersReducedMotion()) {
-      cleanTransition();
+    if (elapsed > 0 && (finalDistanceX !== 0 || finalDistanceY !== 0)) {
+      state.dragVelocityX = finalDistanceX / elapsed;
+      state.dragVelocityY = finalDistanceY / elapsed;
+    }
+    if (Math.hypot(event.clientX - state.dragStartX, event.clientY - state.dragStartY)
+      > CONFIG.clickMovementThreshold) {
+      state.dragHasMoved = true;
+    }
+    const isClick = !state.dragHasMoved;
+
+    releaseLogoDrag(logo);
+    if (isClick) {
+      const velocity = getRandomVelocity(getLogoSpeed(logo));
+
+      logo.velocityX = velocity.velocityX;
+      logo.velocityY = velocity.velocityY;
+      logo.throwDuration = 0;
+      logo.throwRecoveryDuration = 0;
+    } else {
+      throwLogo(logo);
+    }
+  }
+
+  // Applies a capped swipe velocity that gradually returns to the logo's base speed.
+  function throwLogo(logo) {
+    const swipeSpeed = Math.hypot(state.dragVelocityX, state.dragVelocityY);
+
+    if (swipeSpeed === 0) {
       return;
     }
+    const speed = clamp(
+      swipeSpeed * CONFIG.throwSpeedScale,
+      CONFIG.minimumMomentumSpeed,
+      CONFIG.throwMaximumSpeed,
+    );
 
-    const block = blocks[state.index];
-    if (!block || block.dataset.project !== state.project) {
-      cleanTransition();
-      return;
+    logo.velocityX = (state.dragVelocityX / swipeSpeed) * speed;
+    logo.velocityY = (state.dragVelocityY / swipeSpeed) * speed;
+    logo.throwDuration = CONFIG.throwRecoveryDuration;
+    logo.throwRecoveryDuration = CONFIG.throwRecoveryDuration;
+    logo.throwSpeed = speed;
+  }
+
+  // Ends an interrupted drag without treating it as a deliberate throw.
+  function handleLogoPointerCancel(event, logo) {
+    if (state.draggedLogo === logo && state.dragPointerId === event.pointerId) {
+      releaseLogoDrag(logo);
     }
+  }
 
-    restoreHomeScrollPosition(state.scrollTop);
-    const overlay = createOverlay(getProjectColor(block));
-    const to = getBlockTransform(block, overlay);
-    const isTouch = !window.matchMedia("(hover: hover)").matches;
+  // Runs one transform-only animation frame for both logo pieces.
+  function animate(timestamp) {
+    if (state.needsMeasure) {
+      measure();
+    }
+    const elapsed = state.lastTimestamp
+      ? Math.min((timestamp - state.lastTimestamp) / 1000, CONFIG.maximumFrameDelta)
+      : 0;
+    const inset = getInset();
 
-    transitionRunning = true;
-    overlay.style.willChange = "transform";
-    block.classList.add(CLASSES.landing);
-
-    window.requestAnimationFrame(() => {
-      root.classList.remove(CLASSES.returning);
-      delete root.dataset.returning;
-
-      const motion = overlay.animate(
-        [{ transform: "none" }, { transform: to }],
-        { duration: CONFIG.duration, easing: CONFIG.easing, fill: "forwards" },
-      );
-      const fade = isTouch
-        ? overlay.animate(
-          [
-            { offset: 0, opacity: 1 },
-            { offset: (CONFIG.duration - CONFIG.touchFadeIn) / CONFIG.duration, opacity: 1 },
-            { offset: 1, opacity: 0 },
-          ],
-          { duration: CONFIG.duration, easing: CONFIG.easing, fill: "forwards" },
-        )
-        : null;
-
-      Promise.all([finish(motion), fade ? finish(fade) : Promise.resolve()])
-        .then(() => {
-          overlay.style.willChange = "";
-          overlay.remove();
-          transitionRunning = false;
-          window.requestAnimationFrame(() => block.classList.remove(CLASSES.landing));
-        });
+    logos.forEach((logo) => {
+      if (logo !== state.draggedLogo) {
+        advanceLogo(logo, elapsed, inset);
+      }
     });
+    resolveCollisions(inset);
+    state.lastTimestamp = timestamp;
+    renderLogos();
+    fadeCoveredLogos();
+    state.frame = window.requestAnimationFrame(animate);
   }
 
-  // Updates the clipping viewport's header boundary after header layout changes.
-  function syncHeaderBoundary() {
-    const header = document.querySelector(SELECTORS.header);
-    if (!header) {
+  // Starts motion only when animation is supported and permitted.
+  function start() {
+    if (!logos.length || state.frame !== null || prefersReducedMotion()
+      || !("requestAnimationFrame" in window)
+      || glassExpansion?.classList.contains(CLASSES.expanded)) {
       return;
     }
-    const bottom = header.getBoundingClientRect().bottom;
-    root.style.setProperty("--header-bottom", bottom + "px");
+    if (state.needsMeasure) {
+      measure();
+    }
+    logos.forEach((logo) => logo.element.classList.add(CLASSES.moving));
+    state.lastTimestamp = 0;
+    state.frame = window.requestAnimationFrame(animate);
   }
 
-  // Observes header sizing without attaching an always-running resize loop.
-  function observeHeaderBoundary() {
-    const header = document.querySelector(SELECTORS.header);
-    if (!header) {
+  // Stops motion and removes the temporary compositor hint.
+  function stop() {
+    if (state.frame === null) {
       return;
     }
+    window.cancelAnimationFrame(state.frame);
+    state.frame = null;
+    logos.forEach((logo) => logo.element.classList.remove(CLASSES.moving));
+  }
+
+  // Schedules fresh dimensions after the viewport or art size changes.
+  function scheduleMeasure() {
+    state.needsMeasure = true;
+    if (state.frame === null) {
+      measure();
+    }
+  }
+
+  // Pauses background animation work when the page is hidden.
+  function handleVisibilityChange() {
+    if (document.hidden) {
+      stop();
+      return;
+    }
+    start();
+  }
+
+  // Applies the current motion preference without leaving a running loop behind.
+  function handleMotionPreferenceChange() {
+    if (prefersReducedMotion()) {
+      stop();
+      return;
+    }
+    start();
+  }
+
+  // Wires layout, image, visibility, and motion-preference events.
+  function wireEvents() {
+    window.addEventListener("resize", scheduleMeasure, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("keydown", handleKeydown);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", scheduleMeasure, { passive: true });
+      window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
+    }
+    navigationButtons.forEach((button) => {
+      button.addEventListener("click", handleNavigationClick);
+    });
+    glassExpansion?.addEventListener("click", handleGlassClick);
+    glassBack?.addEventListener("click", handleGlassBackClick);
+    logos.forEach((logo) => {
+      const image = logo.element.querySelector(SELECTORS.image);
+
+      image?.addEventListener("load", scheduleMeasure, { once: true });
+      logo.element.addEventListener("pointerdown", (event) => handleLogoPointerDown(event, logo));
+      logo.element.addEventListener("pointermove", (event) => handleLogoPointerMove(event, logo));
+      logo.element.addEventListener("pointerup", (event) => handleLogoPointerUp(event, logo));
+      logo.element.addEventListener("pointercancel", (event) => handleLogoPointerCancel(event, logo));
+      logo.element.addEventListener("lostpointercapture", (event) => handleLogoPointerCancel(event, logo));
+    });
     if ("ResizeObserver" in window) {
-      const observer = new ResizeObserver(() => {
-        window.requestAnimationFrame(syncHeaderBoundary);
-      });
-      observer.observe(header);
+      const observer = new ResizeObserver(scheduleMeasure);
+
+      logos.forEach((logo) => observer.observe(logo.element));
     }
-    window.addEventListener("resize", () => {
-      window.requestAnimationFrame(syncHeaderBoundary);
-    }, { passive: true });
-    syncHeaderBoundary();
+    if ("addEventListener" in reducedMotionQuery) {
+      reducedMotionQuery.addEventListener("change", handleMotionPreferenceChange);
+    } else if ("addListener" in reducedMotionQuery) {
+      reducedMotionQuery.addListener(handleMotionPreferenceChange);
+    }
   }
 
-  // Wires normal links while progressively enhancing eligible project activations.
-  function wireProjectLinks() {
-    getProjectBlocks().forEach((link, index) => {
-      link.addEventListener("click", (event) => handleProjectClick(event, link, index));
-    });
-  }
-
-  // Initializes shared timing values, layout measurement, and project behavior.
+  // Initializes the paired responsive logo animation.
   function init() {
-    root.style.setProperty("--reveal-fade", CONFIG.revealFade + "ms");
-    observeHeaderBoundary();
-    wireProjectLinks();
-    runReturnTransition();
+    if (!logos.length) {
+      return;
+    }
+    wireEvents();
+    measure();
+    start();
   }
 
-  document.addEventListener("DOMContentLoaded", init);
-  window.addEventListener("pageshow", runReturnTransition);
+  init();
 })();
