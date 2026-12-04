@@ -18,8 +18,11 @@
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 0.85,
     navigationOverscrollResistance: 0.25,
+    navigationInitialFrameDuration: 1 / 60,
     navigationReleaseDelay: 140,
     navigationScrollSpeed: 0.2,
+    navigationSettleDistance: 0.1,
+    navigationSmoothing: 18,
     pageScrollMode: 2,
     alexSpeed: 110,
     cornerHoldProgress: 0.78,
@@ -104,7 +107,9 @@
     navigationMomentumFrame: null,
     navigationMomentumTimestamp: 0,
     navigationMomentumVelocityY: 0,
+    navigationLastTimestamp: 0,
     navigationOffsetY: 0,
+    navigationRenderedOffsetY: 0,
     navigationReleaseTimer: null,
     navigationTouchIsScrolling: false,
     navigationTouchTimestamp: 0,
@@ -168,10 +173,11 @@
   }
 
   // Applies one elastic vertical movement to the navigation buttons.
-  function moveNavigation() {
+  function moveNavigation(timestamp) {
     state.navigationFrame = null;
     if (!siteNavigation || isGlassExpanded()) {
       state.navigationMovement = 0;
+      state.navigationLastTimestamp = 0;
       return;
     }
     const bounds = siteNavigation.getBoundingClientRect();
@@ -193,11 +199,26 @@
     movement = clamp(movement, -top, viewport.height - bottom);
 
     state.navigationMovement = 0;
-    if (movement === 0) {
-      return;
-    }
     state.navigationOffsetY += movement;
-    root.style.setProperty(TOKENS.navigationScrollOffset, formatCoordinate(state.navigationOffsetY) + "px");
+    const elapsed = state.navigationLastTimestamp
+      ? Math.min((timestamp - state.navigationLastTimestamp) / 1000, CONFIG.maximumFrameDelta)
+      : CONFIG.navigationInitialFrameDuration;
+    const difference = state.navigationOffsetY - state.navigationRenderedOffsetY;
+
+    state.navigationLastTimestamp = timestamp;
+    if (Math.abs(difference) <= CONFIG.navigationSettleDistance) {
+      state.navigationRenderedOffsetY = state.navigationOffsetY;
+      state.navigationLastTimestamp = 0;
+    } else {
+      const progress = 1 - Math.exp(-CONFIG.navigationSmoothing * elapsed);
+
+      state.navigationRenderedOffsetY += difference * progress;
+      state.navigationFrame = window.requestAnimationFrame(moveNavigation);
+    }
+    root.style.setProperty(
+      TOKENS.navigationScrollOffset,
+      formatCoordinate(state.navigationRenderedOffsetY) + "px",
+    );
   }
 
   // Queues navigation movement for the next paint.
@@ -273,7 +294,7 @@
       return;
     }
     state.navigationOffsetY += movement;
-    root.style.setProperty(TOKENS.navigationScrollOffset, formatCoordinate(state.navigationOffsetY) + "px");
+    scheduleNavigationMovement(0);
   }
 
   // Schedules the elastic navigation rebound after input has settled.

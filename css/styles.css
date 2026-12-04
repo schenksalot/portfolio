@@ -24,7 +24,6 @@
   --nav-center: 50%;
   --nav-center-offset: -50%;
   --navigation-edge-padding: 20px;
-  --navigation-scroll-duration: 220ms;
   --navigation-scroll-offset: 0px;
   --layer-logo: 1;
   --layer-navigation: 2;
@@ -151,7 +150,6 @@ body {
     calc(var(--nav-center-offset) + var(--navigation-scroll-offset)),
     var(--zero)
   );
-  transition: transform var(--navigation-scroll-duration) var(--glass-hover-easing);
 }
 
 .site-navigation button {
