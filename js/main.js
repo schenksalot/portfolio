@@ -7,6 +7,8 @@
     initialPlacementAttempts: 24,
     maximumFrameDelta: 0.05,
     minimumAngle: Math.PI / 6,
+    minimumSpeedScale: 0.5,
+    minimumTravelDistance: 100,
     alexSpeed: 110,
     cornerHoldProgress: 0.78,
     cornerReleaseProgress: 0.93,
@@ -22,6 +24,7 @@
     minimumMomentumSpeed: 40,
     momentumDamping: 0.75,
     schenkSpeed: 90,
+    fullSpeedTravelDistance: 400,
     throwMaximumSpeed: 600,
     throwRecoveryDuration: 2200,
     throwSpeedScale: 0.6,
@@ -386,9 +389,40 @@
     };
   }
 
-  // Returns the configured autonomous speed for one logo mark.
-  function getLogoSpeed(logo) {
+  // Returns the full-size desktop speed configured for one logo mark.
+  function getBaseLogoSpeed(logo) {
     return logo.element.dataset.logo === "alex" ? CONFIG.alexSpeed : CONFIG.schenkSpeed;
+  }
+
+  // Returns a logo's current responsive default speed.
+  function getLogoSpeed(logo) {
+    return logo.speed || getBaseLogoSpeed(logo);
+  }
+
+  // Scales a logo's base speed to its available horizontal travel distance.
+  function getResponsiveLogoSpeed(logo, inset) {
+    const travel = Math.max(0, logo.maximumX - inset);
+    const progress = clamp(
+      (travel - CONFIG.minimumTravelDistance)
+        / (CONFIG.fullSpeedTravelDistance - CONFIG.minimumTravelDistance),
+      0,
+      1,
+    );
+    const scale = CONFIG.minimumSpeedScale + ((1 - CONFIG.minimumSpeedScale) * progress);
+
+    return getBaseLogoSpeed(logo) * scale;
+  }
+
+  // Updates one logo's normal-motion speed after its viewport travel range changes.
+  function updateResponsiveLogoSpeed(logo, inset) {
+    const speed = getResponsiveLogoSpeed(logo, inset);
+    const currentSpeed = Math.hypot(logo.velocityX, logo.velocityY);
+
+    logo.speed = speed;
+    if (state.initialized && logo.throwDuration === 0 && currentSpeed > 0) {
+      logo.velocityX = (logo.velocityX / currentSpeed) * speed;
+      logo.velocityY = (logo.velocityY / currentSpeed) * speed;
+    }
   }
 
   // Measures one logo's viewport travel bounds.
@@ -527,7 +561,7 @@
     const placed = [];
 
     logos.forEach((logo) => {
-      const speed = getLogoSpeed(logo);
+      const speed = getResponsiveLogoSpeed(logo, inset);
       const velocity = getRandomVelocity(speed);
 
       logo.speed = speed;
@@ -553,6 +587,7 @@
       initializeLogos(inset);
     } else {
       logos.forEach((logo) => {
+        updateResponsiveLogoSpeed(logo, inset);
         logo.x = clamp(logo.x, inset, logo.maximumX);
         logo.y = clamp(logo.y, inset, logo.maximumY);
       });

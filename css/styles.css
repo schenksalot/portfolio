@@ -121,6 +121,10 @@ body {
   opacity: var(--zero);
 }
 
+.bouncing-logo[data-logo="schenk"] {
+  height: min(var(--bouncing-logo-height), var(--schenk-narrow-height));
+}
+
 .bouncing-logo.is-dragging {
   cursor: var(--logo-dragging-cursor);
   will-change: transform;
@@ -248,11 +252,5 @@ body {
     width: var(--logo-width-mobile);
     min-width: var(--zero);
     max-width: var(--logo-width-minimum);
-  }
-}
-
-@media (max-width: 33.6875rem) {
-  .bouncing-logo[data-logo="schenk"] {
-    height: var(--schenk-narrow-height);
   }
 }
