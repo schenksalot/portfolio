@@ -16,8 +16,8 @@
     <link rel="icon" href="assets/favicon-karla.svg" sizes="any" type="image/svg+xml">
     <link rel="icon" href="assets/favicon-karla-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="assets/favicon-karla-192.png" sizes="192x192">
-    <link rel="stylesheet" href="css/styles.css?v=0530015">
-    <script src="js/main.js?v=0530015" defer></script>
+    <link rel="stylesheet" href="css/styles.css?v=work-reader">
+    <script src="js/main.js?v=work-reader" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -30,9 +30,9 @@
   </head>
   <body>
     <nav class="site-navigation logo-sized" aria-label="Primary">
-      <button type="button">Work</button>
-      <button type="button">About</button>
-      <button type="button">Contact</button>
+      <button type="button" data-page="work">Work</button>
+      <button type="button" data-page="about">About</button>
+      <button type="button" data-page="contact">Contact</button>
     </nav>
     <div class="bouncing-logo" data-logo="alex">
       <picture>
@@ -69,6 +69,155 @@
     </div>
     <div class="glass-expansion" aria-hidden="true">
       <button class="glass-back" type="button" tabindex="-1">Back</button>
+      <section class="work-page" aria-hidden="true" aria-labelledby="work-title" inert>
+        <div class="work-shell">
+          <header class="work-introduction">
+            <p class="work-kicker">Selected work</p>
+            <h1 id="work-title">A living index of brand strategy and identity work.</h1>
+            <p class="work-lede">Choose a project to expand its story here, without leaving the page.</p>
+          </header>
+          <div class="work-reader">
+            <ol class="work-index" aria-label="Project index">
+              <li>
+                <button
+                  class="work-project is-active"
+                  type="button"
+                  data-study="work-study-01"
+                  aria-controls="work-study-01"
+                  aria-expanded="true"
+                >
+                  <span class="work-project-number">01</span>
+                  <span class="work-project-title">Project title</span>
+                  <span class="work-project-meta">Strategy · Identity · 2026</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  class="work-project"
+                  type="button"
+                  data-study="work-study-02"
+                  aria-controls="work-study-02"
+                  aria-expanded="false"
+                >
+                  <span class="work-project-number">02</span>
+                  <span class="work-project-title">Project title</span>
+                  <span class="work-project-meta">Brand platform · Naming · 2025</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  class="work-project"
+                  type="button"
+                  data-study="work-study-03"
+                  aria-controls="work-study-03"
+                  aria-expanded="false"
+                >
+                  <span class="work-project-number">03</span>
+                  <span class="work-project-title">Project title</span>
+                  <span class="work-project-meta">Positioning · Verbal identity · 2025</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  class="work-project"
+                  type="button"
+                  data-study="work-study-04"
+                  aria-controls="work-study-04"
+                  aria-expanded="false"
+                >
+                  <span class="work-project-number">04</span>
+                  <span class="work-project-title">Project title</span>
+                  <span class="work-project-meta">Research · Direction · 2024</span>
+                </button>
+              </li>
+            </ol>
+            <article class="work-study is-active" id="work-study-01">
+              <div class="work-study-meta">
+                <p class="work-study-number">01</p>
+                <dl>
+                  <div>
+                    <dt>Focus</dt>
+                    <dd>Brand strategy and identity</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>Case study preview</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="work-study-body">
+                <p class="work-study-label">Project title</p>
+                <h2>One decisive idea, carried through every expression.</h2>
+                <p>Project context, the strategic response, and the selected evidence will appear here.</p>
+                <div class="work-material-placeholder">Selected material</div>
+              </div>
+            </article>
+            <article class="work-study" id="work-study-02" hidden>
+              <div class="work-study-meta">
+                <p class="work-study-number">02</p>
+                <dl>
+                  <div>
+                    <dt>Focus</dt>
+                    <dd>Brand platform and naming</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>Case study preview</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="work-study-body">
+                <p class="work-study-label">Project title</p>
+                <h2>A clear story for the next chapter of a brand.</h2>
+                <p>Project context, the strategic response, and the selected evidence will appear here.</p>
+                <div class="work-material-placeholder">Selected material</div>
+              </div>
+            </article>
+            <article class="work-study" id="work-study-03" hidden>
+              <div class="work-study-meta">
+                <p class="work-study-number">03</p>
+                <dl>
+                  <div>
+                    <dt>Focus</dt>
+                    <dd>Positioning and verbal identity</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>Case study preview</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="work-study-body">
+                <p class="work-study-label">Project title</p>
+                <h2>Language and direction that make a brand unmistakable.</h2>
+                <p>Project context, the strategic response, and the selected evidence will appear here.</p>
+                <div class="work-material-placeholder">Selected material</div>
+              </div>
+            </article>
+            <article class="work-study" id="work-study-04" hidden>
+              <div class="work-study-meta">
+                <p class="work-study-number">04</p>
+                <dl>
+                  <div>
+                    <dt>Focus</dt>
+                    <dd>Research and creative direction</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>Case study preview</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="work-study-body">
+                <p class="work-study-label">Project title</p>
+                <h2>Research made tangible through a focused visual system.</h2>
+                <p>Project context, the strategic response, and the selected evidence will appear here.</p>
+                <div class="work-material-placeholder">Selected material</div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
     </div>
   </body>
 </html>

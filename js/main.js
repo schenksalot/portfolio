@@ -55,8 +55,12 @@
     logo: ".bouncing-logo",
     navigation: ".site-navigation",
     navigationButton: ".site-navigation button",
+    workPage: ".work-page",
+    workProject: ".work-project",
+    workStudy: ".work-study",
   };
   const CLASSES = {
+    active: "is-active",
     dragging: "is-dragging",
     faded: "is-faded",
     moving: "is-moving",
@@ -78,10 +82,14 @@
   const siteNavigation = document.querySelector(SELECTORS.navigation);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
   const glassBack = document.querySelector(SELECTORS.glassBack);
+  const workPage = document.querySelector(SELECTORS.workPage);
+  const workProjectButtons = Array.from(document.querySelectorAll(SELECTORS.workProject));
+  const workStudies = Array.from(document.querySelectorAll(SELECTORS.workStudy));
   const reducedMotionQuery = window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : { matches: false };
   const state = {
+    activePage: "",
     dragHasMoved: false,
     dragMovementX: 0,
     dragMovementY: 0,
@@ -425,12 +433,86 @@
     logos.forEach((logo) => logo.element.style.removeProperty(TOKENS.logoFadeDuration));
   }
 
+  // Enables or removes interaction blocking for a complete page region.
+  function setElementInert(element, isInert) {
+    if (!element) {
+      return;
+    }
+    if ("inert" in element) {
+      element.inert = isInert;
+      return;
+    }
+    if (isInert) {
+      element.setAttribute("inert", "");
+      return;
+    }
+    element.removeAttribute("inert");
+  }
+
+  // Prepares page-specific content before an expansion starts.
+  function preparePageContent(page) {
+    state.activePage = page;
+    if (page === "work") {
+      hideWorkPageContent();
+    }
+  }
+
+  // Starts the Work reader's liquid-glass text entrance.
+  function showActivePageContent() {
+    if (state.activePage !== "work" || !workPage) {
+      return;
+    }
+    setElementInert(workPage, false);
+    workPage.setAttribute("aria-hidden", "false");
+    workPage.classList.add(CLASSES.visible);
+  }
+
+  // Hides the Work reader and removes it from keyboard navigation.
+  function hideWorkPageContent() {
+    if (!workPage) {
+      return;
+    }
+    workPage.classList.remove(CLASSES.visible);
+    workPage.setAttribute("aria-hidden", "true");
+    setElementInert(workPage, true);
+  }
+
+  // Closes any active page-specific content before the glass contracts.
+  function hideActivePageContent() {
+    hideWorkPageContent();
+    state.activePage = "";
+  }
+
+  // Shows one study in place and returns the remaining projects to the index.
+  function selectWorkStudy(event) {
+    const button = event.currentTarget;
+    const studyId = button.dataset.study;
+    const selectedStudy = studyId ? document.getElementById(studyId) : null;
+
+    if (!selectedStudy) {
+      return;
+    }
+    workProjectButtons.forEach((projectButton) => {
+      const isSelected = projectButton === button;
+
+      projectButton.classList.toggle(CLASSES.active, isSelected);
+      projectButton.setAttribute("aria-expanded", String(isSelected));
+    });
+    workStudies.forEach((study) => {
+      const isSelected = study === selectedStudy;
+
+      study.classList.toggle(CLASSES.active, isSelected);
+      study.hidden = !isSelected;
+    });
+  }
+
   // Starts the artwork fade once the glass fully contains both logo marks.
   function hideLogos(duration) {
     if (Number.isFinite(duration)) {
       setLogoFadeDuration(duration);
     }
     logos.forEach((logo) => logo.element.classList.add(CLASSES.faded));
+    showActivePageContent();
     state.logoFadeStarted = true;
   }
 
@@ -569,6 +651,7 @@
     if (!glassExpansion || state.expandedButton || state.expansionAnimation) {
       return;
     }
+    preparePageContent(button.dataset.page || "");
     if (prefersReducedMotion() || !("animate" in glassExpansion)) {
       state.expandedButton = button;
       glassExpansion.classList.add(CLASSES.visible);
@@ -588,6 +671,7 @@
     if (!glassExpansion || !state.expandedButton || state.expansionAnimation) {
       return;
     }
+    hideActivePageContent();
     if (prefersReducedMotion() || !("animate" in glassExpansion)) {
       glassExpansion.classList.remove(CLASSES.visible);
       glassExpansion.classList.remove(CLASSES.expanded);
@@ -1325,6 +1409,9 @@
     });
     glassExpansion?.addEventListener("click", handleGlassClick);
     glassBack?.addEventListener("click", handleGlassBackClick);
+    workProjectButtons.forEach((button) => {
+      button.addEventListener("click", selectWorkStudy);
+    });
     logos.forEach((logo) => {
       const image = logo.element.querySelector(SELECTORS.image);
 
