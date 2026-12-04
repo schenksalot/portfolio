@@ -11,6 +11,10 @@
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
+    mobileNavigationScrollSpeed: 1,
+    mobileThrowMaximumSpeed: 700,
+    mobileThrowRecoveryDuration: 3400,
+    mobileThrowSpeedScale: 0.85,
     navigationOverscrollResistance: 0.25,
     navigationReleaseDelay: 140,
     navigationScrollSpeed: 0.2,
@@ -78,6 +82,7 @@
     dragOffsetX: 0,
     dragOffsetY: 0,
     dragPointerId: null,
+    dragPointerType: "",
     dragStartX: 0,
     dragStartY: 0,
     dragVelocityX: 0,
@@ -295,7 +300,7 @@
 
     event.preventDefault();
     scheduleNavigationMovement(
-      (touchY - state.navigationTouchY) * CONFIG.navigationScrollSpeed,
+      (touchY - state.navigationTouchY) * CONFIG.mobileNavigationScrollSpeed,
     );
     state.navigationTouchY = touchY;
   }
@@ -997,6 +1002,7 @@
     event.preventDefault();
     state.draggedLogo = logo;
     state.dragPointerId = event.pointerId;
+    state.dragPointerType = event.pointerType;
     state.dragHasMoved = false;
     state.dragOffsetX = event.clientX - bounds.left;
     state.dragOffsetY = event.clientY - bounds.top;
@@ -1085,27 +1091,36 @@
       logo.throwDuration = 0;
       logo.throwRecoveryDuration = 0;
     } else {
-      throwLogo(logo);
+      throwLogo(logo, state.dragPointerType === "touch");
     }
   }
 
   // Applies a capped swipe velocity that gradually returns to the logo's base speed.
-  function throwLogo(logo) {
+  function throwLogo(logo, isTouchThrow) {
     const swipeSpeed = Math.hypot(state.dragVelocityX, state.dragVelocityY);
+    const speedScale = isTouchThrow
+      ? CONFIG.mobileThrowSpeedScale
+      : CONFIG.throwSpeedScale;
+    const maximumSpeed = isTouchThrow
+      ? CONFIG.mobileThrowMaximumSpeed
+      : CONFIG.throwMaximumSpeed;
+    const recoveryDuration = isTouchThrow
+      ? CONFIG.mobileThrowRecoveryDuration
+      : CONFIG.throwRecoveryDuration;
 
     if (swipeSpeed === 0) {
       return;
     }
     const speed = clamp(
-      swipeSpeed * CONFIG.throwSpeedScale,
+      swipeSpeed * speedScale,
       CONFIG.minimumMomentumSpeed,
-      CONFIG.throwMaximumSpeed,
+      maximumSpeed,
     );
 
     logo.velocityX = (state.dragVelocityX / swipeSpeed) * speed;
     logo.velocityY = (state.dragVelocityY / swipeSpeed) * speed;
-    logo.throwDuration = CONFIG.throwRecoveryDuration;
-    logo.throwRecoveryDuration = CONFIG.throwRecoveryDuration;
+    logo.throwDuration = recoveryDuration;
+    logo.throwRecoveryDuration = recoveryDuration;
     logo.throwSpeed = speed;
   }
 
