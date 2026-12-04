@@ -13,8 +13,6 @@
     minimumTravelDistance: 100,
     mobileNavigationMomentumDamping: 6.5,
     mobileNavigationMomentumMinimumSpeed: 30,
-    mobileNavigationOverscrollResistance: 0.55,
-    mobileNavigationReboundSmoothing: 28,
     mobileNavigationScrollSpeed: 0.65,
     mobileThrowMaximumSpeed: 700,
     mobileThrowRecoveryDuration: 3400,
@@ -105,8 +103,6 @@
     lastTimestamp: 0,
     logoFadeStarted: false,
     navigationFrame: null,
-    navigationInputType: "wheel",
-    navigationIsRebounding: false,
     navigationMovement: 0,
     navigationMomentumFrame: null,
     navigationMomentumTimestamp: 0,
@@ -195,10 +191,10 @@
 
     if (movement < topRestingMovement) {
       movement = topRestingMovement
-        + ((movement - topRestingMovement) * getNavigationOverscrollResistance());
+        + ((movement - topRestingMovement) * CONFIG.navigationOverscrollResistance);
     } else if (movement > bottomRestingMovement) {
       movement = bottomRestingMovement
-        + ((movement - bottomRestingMovement) * getNavigationOverscrollResistance());
+        + ((movement - bottomRestingMovement) * CONFIG.navigationOverscrollResistance);
     }
     movement = clamp(movement, -top, viewport.height - bottom);
 
@@ -213,9 +209,8 @@
     if (Math.abs(difference) <= CONFIG.navigationSettleDistance) {
       state.navigationRenderedOffsetY = state.navigationOffsetY;
       state.navigationLastTimestamp = 0;
-      state.navigationIsRebounding = false;
     } else {
-      const progress = 1 - Math.exp(-getNavigationSmoothing() * elapsed);
+      const progress = 1 - Math.exp(-CONFIG.navigationSmoothing * elapsed);
 
       state.navigationRenderedOffsetY += difference * progress;
       state.navigationFrame = window.requestAnimationFrame(moveNavigation);
@@ -235,20 +230,6 @@
     if (state.navigationFrame === null) {
       state.navigationFrame = window.requestAnimationFrame(moveNavigation);
     }
-  }
-
-  // Returns the current input's elastic edge resistance.
-  function getNavigationOverscrollResistance() {
-    return state.navigationInputType === "touch"
-      ? CONFIG.mobileNavigationOverscrollResistance
-      : CONFIG.navigationOverscrollResistance;
-  }
-
-  // Returns the current input's navigation smoothing rate.
-  function getNavigationSmoothing() {
-    return state.navigationInputType === "touch" && state.navigationIsRebounding
-      ? CONFIG.mobileNavigationReboundSmoothing
-      : CONFIG.navigationSmoothing;
   }
 
   // Stops a currently gliding navigation movement.
@@ -310,11 +291,9 @@
     );
 
     if (movement === 0) {
-      state.navigationIsRebounding = false;
       return;
     }
     state.navigationOffsetY += movement;
-    state.navigationIsRebounding = state.navigationInputType === "touch";
     scheduleNavigationMovement(0);
   }
 
@@ -343,8 +322,6 @@
     }
     event.preventDefault();
     stopNavigationMomentum();
-    state.navigationInputType = "wheel";
-    state.navigationIsRebounding = false;
     scheduleNavigationMovement(-distance * CONFIG.navigationScrollSpeed);
     scheduleNavigationRebound();
   }
@@ -361,8 +338,6 @@
       || (target instanceof Element && target.closest(".bouncing-logo, .site-navigation"))) {
       return;
     }
-    state.navigationInputType = "touch";
-    state.navigationIsRebounding = false;
     if (state.navigationReleaseTimer !== null) {
       window.clearTimeout(state.navigationReleaseTimer);
       state.navigationReleaseTimer = null;
