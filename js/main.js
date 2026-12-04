@@ -13,7 +13,7 @@
     minimumTravelDistance: 100,
     mobileNavigationMomentumDamping: 6.5,
     mobileNavigationMomentumMinimumSpeed: 30,
-    mobileNavigationScrollSpeed: 0.8,
+    mobileNavigationScrollSpeed: 0.65,
     mobileThrowMaximumSpeed: 700,
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 0.85,
