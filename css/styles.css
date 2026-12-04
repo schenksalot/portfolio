@@ -15,7 +15,6 @@
   --logo-width-maximum: 64rem;
   --logo-width-mobile: 90vw;
   --bouncing-logo-height: calc(12.3615vw + 19.094px);
-  --schenk-narrow-height: calc(19.535vw - 19.535px);
   --nav-gap: 10px;
   --nav-minimum-height: 44px;
   --nav-button-padding-block: 0.75rem;
@@ -119,10 +118,6 @@ body {
 
 .bouncing-logo.is-faded {
   opacity: var(--zero);
-}
-
-.bouncing-logo[data-logo="schenk"] {
-  height: min(var(--bouncing-logo-height), var(--schenk-narrow-height));
 }
 
 .bouncing-logo.is-dragging {
