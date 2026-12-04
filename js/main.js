@@ -5,10 +5,16 @@
   const CONFIG = Object.freeze({
     clickMovementThreshold: 4,
     initialPlacementAttempts: 24,
+    lineScrollDistance: 16,
+    lineScrollMode: 1,
     maximumFrameDelta: 0.05,
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
+    navigationOverscrollResistance: 0.25,
+    navigationReleaseDelay: 140,
+    navigationScrollSpeed: 0.2,
+    pageScrollMode: 2,
     alexSpeed: 110,
     cornerHoldProgress: 0.78,
     cornerReleaseProgress: 0.93,
@@ -37,6 +43,7 @@
     image: "img",
     glassExpansion: ".glass-expansion",
     logo: ".bouncing-logo",
+    navigation: ".site-navigation",
     navigationButton: ".site-navigation button",
   };
   const CLASSES = {
@@ -51,10 +58,13 @@
     expansionShadowStart: "--glass-expansion-shadow-start",
     inset: "--window-inset",
     logoFadeDuration: "--logo-fade-duration",
+    navigationEdgePadding: "--navigation-edge-padding",
+    navigationScrollOffset: "--navigation-scroll-offset",
   };
   const root = document.documentElement;
   const logoElements = Array.from(document.querySelectorAll(SELECTORS.logo));
   const navigationButtons = Array.from(document.querySelectorAll(SELECTORS.navigationButton));
+  const siteNavigation = document.querySelector(SELECTORS.navigation);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
   const glassBack = document.querySelector(SELECTORS.glassBack);
   const reducedMotionQuery = window.matchMedia
@@ -82,6 +92,11 @@
     isGlassOpening: false,
     lastTimestamp: 0,
     logoFadeStarted: false,
+    navigationFrame: null,
+    navigationMovement: 0,
+    navigationOffsetY: 0,
+    navigationReleaseTimer: null,
+    navigationTouchY: null,
     needsMeasure: true,
   };
   const logos = logoElements.map((element) => ({
@@ -111,6 +126,14 @@
     return Number.isFinite(inset) ? inset : 0;
   }
 
+  // Reads the vertical navigation inset from the shared stylesheet.
+  function getNavigationEdgePadding() {
+    const padding = Number.parseFloat(
+      getComputedStyle(root).getPropertyValue(TOKENS.navigationEdgePadding),
+    );
+    return Number.isFinite(padding) ? padding : 0;
+  }
+
   // Reads one computed glass-shadow token from the shared stylesheet.
   function getGlassShadow(token) {
     return getComputedStyle(root).getPropertyValue(token).trim();
@@ -124,6 +147,142 @@
       height: visualViewport ? visualViewport.height : document.documentElement.clientHeight,
       width: visualViewport ? visualViewport.width : document.documentElement.clientWidth,
     };
+  }
+
+  // Returns whether a full-screen glass view is currently active.
+  function isGlassExpanded() {
+    return Boolean(state.expandedButton || glassExpansion?.classList.contains(CLASSES.expanded));
+  }
+
+  // Applies one elastic vertical movement to the navigation buttons.
+  function moveNavigation() {
+    state.navigationFrame = null;
+    if (!siteNavigation || isGlassExpanded()) {
+      state.navigationMovement = 0;
+      return;
+    }
+    const bounds = siteNavigation.getBoundingClientRect();
+    const viewport = getViewport();
+    const padding = getNavigationEdgePadding();
+    const top = ((viewport.height - bounds.height) / 2) + state.navigationOffsetY;
+    const bottom = top + bounds.height;
+    const topRestingMovement = padding - top;
+    const bottomRestingMovement = (viewport.height - padding) - bottom;
+    let movement = state.navigationMovement;
+
+    if (movement < topRestingMovement) {
+      movement = topRestingMovement
+        + ((movement - topRestingMovement) * CONFIG.navigationOverscrollResistance);
+    } else if (movement > bottomRestingMovement) {
+      movement = bottomRestingMovement
+        + ((movement - bottomRestingMovement) * CONFIG.navigationOverscrollResistance);
+    }
+    movement = clamp(movement, -top, viewport.height - bottom);
+
+    state.navigationMovement = 0;
+    if (movement === 0) {
+      return;
+    }
+    state.navigationOffsetY += movement;
+    root.style.setProperty(TOKENS.navigationScrollOffset, formatCoordinate(state.navigationOffsetY) + "px");
+  }
+
+  // Queues navigation movement for the next paint.
+  function scheduleNavigationMovement(movement) {
+    if (!siteNavigation || !("requestAnimationFrame" in window)) {
+      return;
+    }
+    state.navigationMovement += movement;
+    if (state.navigationFrame === null) {
+      state.navigationFrame = window.requestAnimationFrame(moveNavigation);
+    }
+  }
+
+  // Returns elastic navigation to its resting edge inset after scrolling ends.
+  function reboundNavigation() {
+    state.navigationReleaseTimer = null;
+    if (!siteNavigation || isGlassExpanded()) {
+      return;
+    }
+    const bounds = siteNavigation.getBoundingClientRect();
+    const viewport = getViewport();
+    const padding = getNavigationEdgePadding();
+    const top = ((viewport.height - bounds.height) / 2) + state.navigationOffsetY;
+    const bottom = top + bounds.height;
+    const movement = clamp(
+      0,
+      padding - top,
+      (viewport.height - padding) - bottom,
+    );
+
+    if (movement === 0) {
+      return;
+    }
+    state.navigationOffsetY += movement;
+    root.style.setProperty(TOKENS.navigationScrollOffset, formatCoordinate(state.navigationOffsetY) + "px");
+  }
+
+  // Schedules the elastic navigation rebound after input has settled.
+  function scheduleNavigationRebound() {
+    if (state.navigationReleaseTimer !== null) {
+      window.clearTimeout(state.navigationReleaseTimer);
+    }
+    state.navigationReleaseTimer = window.setTimeout(
+      reboundNavigation,
+      CONFIG.navigationReleaseDelay,
+    );
+  }
+
+  // Moves navigation with wheel or trackpad scrolling.
+  function handleWheel(event) {
+    if (isGlassExpanded()) {
+      return;
+    }
+    let distance = event.deltaY;
+
+    if (event.deltaMode === CONFIG.lineScrollMode) {
+      distance *= CONFIG.lineScrollDistance;
+    } else if (event.deltaMode === CONFIG.pageScrollMode) {
+      distance *= getViewport().height;
+    }
+    event.preventDefault();
+    scheduleNavigationMovement(-distance * CONFIG.navigationScrollSpeed);
+    scheduleNavigationRebound();
+  }
+
+  // Begins a touch-based navigation scroll outside draggable or clickable elements.
+  function handleTouchStart(event) {
+    const target = event.target;
+
+    if (isGlassExpanded() || event.touches.length !== 1
+      || (target instanceof Element && target.closest(".bouncing-logo, .site-navigation"))) {
+      return;
+    }
+    if (state.navigationReleaseTimer !== null) {
+      window.clearTimeout(state.navigationReleaseTimer);
+      state.navigationReleaseTimer = null;
+    }
+    state.navigationTouchY = event.touches[0].clientY;
+  }
+
+  // Moves navigation with a single-finger touch scroll.
+  function handleTouchMove(event) {
+    if (state.navigationTouchY === null || event.touches.length !== 1) {
+      return;
+    }
+    const touchY = event.touches[0].clientY;
+
+    event.preventDefault();
+    scheduleNavigationMovement(
+      (touchY - state.navigationTouchY) * CONFIG.navigationScrollSpeed,
+    );
+    state.navigationTouchY = touchY;
+  }
+
+  // Clears the active touch-scroll position.
+  function handleTouchEnd() {
+    state.navigationTouchY = null;
+    scheduleNavigationRebound();
   }
 
   // Maps a progress point between a button and viewport onto a rounded clip path.
@@ -985,6 +1144,7 @@
   // Schedules fresh dimensions after the viewport or art size changes.
   function scheduleMeasure() {
     state.needsMeasure = true;
+    reboundNavigation();
     if (state.frame === null) {
       measure();
     }
@@ -1011,6 +1171,11 @@
   // Wires layout, image, visibility, and motion-preference events.
   function wireEvents() {
     window.addEventListener("resize", scheduleMeasure, { passive: true });
+    window.addEventListener("wheel", handleWheel, { passive: false });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: false });
+    window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
     if (window.visualViewport) {

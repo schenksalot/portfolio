@@ -23,6 +23,9 @@
   --nav-radius: 0.75rem;
   --nav-center: 50%;
   --nav-center-offset: -50%;
+  --navigation-edge-padding: 20px;
+  --navigation-scroll-duration: 220ms;
+  --navigation-scroll-offset: 0px;
   --layer-logo: 1;
   --layer-navigation: 2;
   --layer-glass-expansion: 3;
@@ -145,9 +148,10 @@ body {
   gap: var(--nav-gap);
   transform: translate3d(
     var(--nav-center-offset),
-    var(--nav-center-offset),
+    calc(var(--nav-center-offset) + var(--navigation-scroll-offset)),
     var(--zero)
   );
+  transition: transform var(--navigation-scroll-duration) var(--glass-hover-easing);
 }
 
 .site-navigation button {
