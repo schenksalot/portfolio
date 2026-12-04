@@ -62,6 +62,7 @@
     expanded: "is-expanded",
     visible: "is-visible",
   };
+  const ZOOM_SHORTCUT_KEYS = Object.freeze(["+", "=", "-", "_", "0"]);
   const TOKENS = {
     expansionShadowEnd: "--glass-expansion-shadow-end",
     expansionShadowStart: "--glass-expansion-shadow-start",
@@ -170,6 +171,13 @@
   // Returns whether a full-screen glass view is currently active.
   function isGlassExpanded() {
     return Boolean(state.expandedButton || glassExpansion?.classList.contains(CLASSES.expanded));
+  }
+
+  // Returns whether a key event requests browser zoom.
+  function isZoomShortcut(event) {
+    return (event.ctrlKey || event.metaKey)
+      && !event.altKey
+      && ZOOM_SHORTCUT_KEYS.includes(event.key);
   }
 
   // Applies one elastic vertical movement to the navigation buttons.
@@ -310,6 +318,10 @@
 
   // Moves navigation with wheel or trackpad scrolling.
   function handleWheel(event) {
+    if (event.ctrlKey) {
+      event.preventDefault();
+      return;
+    }
     if (isGlassExpanded()) {
       return;
     }
@@ -609,9 +621,18 @@
 
   // Closes the glass with the conventional keyboard escape route.
   function handleKeydown(event) {
+    if (isZoomShortcut(event)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       closeGlass();
     }
+  }
+
+  // Prevents Safari's pinch gesture from scaling the page.
+  function preventZoomGesture(event) {
+    event.preventDefault();
   }
 
   // Formats transform values without long floating-point strings.
@@ -1288,6 +1309,8 @@
     window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
+    document.addEventListener("gesturestart", preventZoomGesture, { passive: false });
+    document.addEventListener("gesturechange", preventZoomGesture, { passive: false });
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", scheduleMeasure, { passive: true });
       window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
