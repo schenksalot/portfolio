@@ -34,6 +34,7 @@
     throwMaximumSpeed: 600,
     throwRecoveryDuration: 2200,
     throwSpeedScale: 0.6,
+    touchScrollThreshold: 8,
     transformPrecision: 2,
   });
 
@@ -96,6 +97,9 @@
     navigationMovement: 0,
     navigationOffsetY: 0,
     navigationReleaseTimer: null,
+    navigationTouchIsScrolling: false,
+    navigationTouchStartX: 0,
+    navigationTouchStartY: 0,
     navigationTouchY: null,
     needsMeasure: true,
   };
@@ -250,12 +254,12 @@
     scheduleNavigationRebound();
   }
 
-  // Begins a touch-based navigation scroll outside draggable or clickable elements.
+  // Begins a touch gesture that may become a navigation scroll.
   function handleTouchStart(event) {
     const target = event.target;
 
     if (isGlassExpanded() || event.touches.length !== 1
-      || (target instanceof Element && target.closest(".bouncing-logo, .site-navigation"))) {
+      || (target instanceof Element && target.closest(".site-navigation"))) {
       return;
     }
     if (state.navigationReleaseTimer !== null) {
@@ -263,14 +267,31 @@
       state.navigationReleaseTimer = null;
     }
     state.navigationTouchY = event.touches[0].clientY;
+    state.navigationTouchStartX = event.touches[0].clientX;
+    state.navigationTouchStartY = event.touches[0].clientY;
+    state.navigationTouchIsScrolling = false;
   }
 
-  // Moves navigation with a single-finger touch scroll.
+  // Moves navigation with a vertical single-finger swipe.
   function handleTouchMove(event) {
     if (state.navigationTouchY === null || event.touches.length !== 1) {
       return;
     }
     const touchY = event.touches[0].clientY;
+    const touchX = event.touches[0].clientX;
+    const totalX = touchX - state.navigationTouchStartX;
+    const totalY = touchY - state.navigationTouchStartY;
+
+    if (state.draggedLogo && !state.navigationTouchIsScrolling) {
+      if (Math.abs(totalY) <= CONFIG.touchScrollThreshold || Math.abs(totalY) <= Math.abs(totalX)) {
+        return;
+      }
+      releaseLogoDrag(state.draggedLogo);
+      state.navigationTouchIsScrolling = true;
+    }
+    if (!state.navigationTouchIsScrolling) {
+      state.navigationTouchIsScrolling = true;
+    }
 
     event.preventDefault();
     scheduleNavigationMovement(
@@ -282,6 +303,7 @@
   // Clears the active touch-scroll position.
   function handleTouchEnd() {
     state.navigationTouchY = null;
+    state.navigationTouchIsScrolling = false;
     scheduleNavigationRebound();
   }
 
