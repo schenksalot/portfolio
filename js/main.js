@@ -4,6 +4,7 @@
   /* CONFIG: shared timing and collision values. */
   const CONFIG = Object.freeze({
     clickMovementThreshold: 4,
+    collisionOverlapAllowance: 2,
     initialPlacementAttempts: 24,
     lineScrollDistance: 16,
     lineScrollMode: 1,
@@ -715,20 +716,24 @@
     logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
   }
 
-  // Returns whether two rectangular logo boxes overlap.
+  // Returns whether two logo boxes exceed the allowed visual overlap.
   function overlaps(first, second) {
-    return first.x < second.x + second.width
-      && first.x + first.width > second.x
-      && first.y < second.y + second.height
-      && first.y + first.height > second.y;
+    const allowance = CONFIG.collisionOverlapAllowance;
+
+    return first.x < second.x + second.width - allowance
+      && first.x + first.width > second.x + allowance
+      && first.y < second.y + second.height - allowance
+      && first.y + first.height > second.y + allowance;
   }
 
-  // Returns whether two logo boxes meet or overlap at any edge.
+  // Returns whether two logo boxes meet at the permitted overlap boundary.
   function touchesOrOverlaps(first, second) {
-    return first.x <= second.x + second.width
-      && first.x + first.width >= second.x
-      && first.y <= second.y + second.height
-      && first.y + first.height >= second.y;
+    const allowance = CONFIG.collisionOverlapAllowance;
+
+    return first.x <= second.x + second.width - allowance
+      && first.x + first.width >= second.x + allowance
+      && first.y <= second.y + second.height - allowance
+      && first.y + first.height >= second.y + allowance;
   }
 
   // Returns the first point where a dragged logo's path meets another logo.
@@ -737,10 +742,10 @@
     const distanceY = nextY - logo.y;
     const centerX = (other.x + (other.width / 2)) - (logo.x + (logo.width / 2));
     const centerY = (other.y + (other.height / 2)) - (logo.y + (logo.height / 2));
-    const minimumX = other.x - logo.width;
-    const maximumX = other.x + other.width;
-    const minimumY = other.y - logo.height;
-    const maximumY = other.y + other.height;
+    const minimumX = other.x - logo.width + CONFIG.collisionOverlapAllowance;
+    const maximumX = other.x + other.width - CONFIG.collisionOverlapAllowance;
+    const minimumY = other.y - logo.height + CONFIG.collisionOverlapAllowance;
+    const maximumY = other.y + other.height - CONFIG.collisionOverlapAllowance;
     const xTimes = getSweepTimes(logo.x, distanceX, minimumX, maximumX);
     const yTimes = getSweepTimes(logo.y, distanceY, minimumY, maximumY);
 
@@ -1023,7 +1028,7 @@
     }
 
     if (overlapX < overlapY) {
-      const separation = overlapX / 2;
+      const separation = (overlapX - CONFIG.collisionOverlapAllowance) / 2;
       const firstIsLeft = firstCenterX < secondCenterX
         || (firstCenterX === secondCenterX && first.velocityX <= second.velocityX);
 
@@ -1042,7 +1047,7 @@
       transferThrowMomentum(first, second);
       return;
     }
-    const separation = overlapY / 2;
+    const separation = (overlapY - CONFIG.collisionOverlapAllowance) / 2;
     const firstIsAbove = firstCenterY < secondCenterY
       || (firstCenterY === secondCenterY && first.velocityY <= second.velocityY);
 

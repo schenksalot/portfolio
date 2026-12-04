@@ -19,6 +19,7 @@
   --nav-minimum-height: 44px;
   --nav-button-padding-block: 0.75rem;
   --nav-button-padding-inline: 1rem;
+  --nav-font-weight: 600;
   --nav-border-width: 1px;
   --nav-radius: 0.75rem;
   --nav-center: 50%;
@@ -165,6 +166,7 @@ body {
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
+  font-weight: var(--nav-font-weight);
   transition: transform var(--glass-hover-duration) var(--glass-hover-easing);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
