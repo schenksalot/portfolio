@@ -540,18 +540,21 @@
     return minimum + (Math.random() * Math.max(0, maximum - minimum));
   }
 
-  // Places the first-name mark fully above the last-name mark when space permits.
+  // Places Alex above Schenk, preserving the top-to-bottom order in every viewport.
   function placeNamesByHeight(alex, schenk, inset) {
-    const alexMaximumY = Math.min(alex.maximumY, schenk.maximumY - alex.height);
+    const alexMaximumY = Math.max(
+      inset,
+      Math.min(alex.maximumY, schenk.maximumY - alex.height),
+    );
 
-    if (alexMaximumY < inset) {
-      return false;
-    }
     alex.x = getRandomCoordinate(inset, alex.maximumX);
     alex.y = getRandomCoordinate(inset, alexMaximumY);
     schenk.x = getRandomCoordinate(inset, schenk.maximumX);
-    schenk.y = getRandomCoordinate(alex.y + alex.height, schenk.maximumY);
-    return true;
+    const schenkMinimumY = alex.y + alex.height;
+
+    schenk.y = schenkMinimumY <= schenk.maximumY
+      ? getRandomCoordinate(schenkMinimumY, schenk.maximumY)
+      : schenk.maximumY;
   }
 
   // Sets randomized, non-overlapping positions and shared-speed directions.
@@ -568,7 +571,9 @@
       logo.velocityX = velocity.velocityX;
       logo.velocityY = velocity.velocityY;
     });
-    if (!alex || !schenk || !placeNamesByHeight(alex, schenk, inset)) {
+    if (alex && schenk) {
+      placeNamesByHeight(alex, schenk, inset);
+    } else {
       logos.forEach((logo) => {
         placeLogo(logo, placed, inset);
         placed.push(logo);
