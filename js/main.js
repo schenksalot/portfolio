@@ -134,6 +134,7 @@
     mobileNavigationHoldPointerId: null,
     mobileNavigationHoldTimer: null,
     mobilePeekChangeTimer: null,
+    mobilePeekCloseTimer: null,
     mobilePeekOpen: false,
     mobilePeekPointerId: null,
     mobilePeekFloor: 0,
@@ -1033,6 +1034,10 @@
     const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
     const wasOpen = state.mobilePeekOpen;
 
+    if (state.mobilePeekCloseTimer !== null) {
+      window.clearTimeout(state.mobilePeekCloseTimer);
+      state.mobilePeekCloseTimer = null;
+    }
     clearNavigationPreview();
     updateMobilePeekFloor();
     mobilePeekTitle.textContent = label;
@@ -1074,16 +1079,25 @@
     mobilePeekSheet.classList.remove("is-changing");
     document.body.classList.remove("is-mobile-peek-open");
     mobilePeekSheet.setAttribute("aria-hidden", "true");
-    mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
     navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
     state.mobilePeekOpen = false;
     state.mobilePeekFloor = 0;
-    themeColor?.setAttribute("content", "#ffffff");
     if (state.mobilePeekChangeTimer !== null) {
       window.clearTimeout(state.mobilePeekChangeTimer);
       state.mobilePeekChangeTimer = null;
     }
     measure();
+    if (state.mobilePeekCloseTimer !== null) {
+      window.clearTimeout(state.mobilePeekCloseTimer);
+    }
+    state.mobilePeekCloseTimer = window.setTimeout(() => {
+      if (state.mobilePeekOpen) {
+        return;
+      }
+      mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
+      themeColor?.setAttribute("content", "#ffffff");
+      state.mobilePeekCloseTimer = null;
+    }, 280);
   }
 
   // Begins a swipe gesture for dismissing the open mobile sheet.

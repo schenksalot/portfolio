@@ -256,11 +256,13 @@ body {
     display: block;
     visibility: hidden;
     pointer-events: none;
+    transition: visibility 0s linear 280ms;
   }
 
   .mobile-peek-sheet.is-visible {
     visibility: visible;
     pointer-events: auto;
+    transition-delay: 0s;
   }
 
   .mobile-peek-sheet-scrim {
@@ -374,5 +376,9 @@ body {
 
   .mobile-peek-sheet-panel > * {
     animation: none;
+  }
+
+  .mobile-peek-sheet {
+    transition: none;
   }
 }
