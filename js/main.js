@@ -136,12 +136,14 @@
     mobileNavigationHoldButton: null,
     mobileNavigationHoldPointerId: null,
     mobileNavigationHoldTimer: null,
-    mobilePeekChangeTimer: null,
+    mobilePeekButton: null,
     mobilePeekCloseTimer: null,
     mobilePeekOpen: false,
     mobilePeekPointerId: null,
     mobilePeekFloor: 0,
     mobilePeekStartY: 0,
+    mobilePeekSwitchButton: null,
+    mobilePeekSwitchTimer: null,
     navigationFrame: null,
     navigationMovement: 0,
     navigationMomentumFrame: null,
@@ -1011,21 +1013,42 @@
     mobilePeekPanel.style.setProperty("--mobile-peek-top", floor + "px");
   }
 
-  // Restarts the short content motion used when one open tab changes to another.
-  function animateMobilePeekChange() {
-    if (!mobilePeekSheet) {
+  // Updates the visible sheet with the supplied button's section and color.
+  function setMobilePeekContent(button) {
+    const label = button.querySelector(".navigation-button-label")?.textContent?.trim() || "Explore";
+    const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
+    updateMobilePeekFloor();
+    mobilePeekTitle.textContent = label;
+    mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
+    themeColor?.setAttribute("content", color || "#ffffff");
+    navigationButtons.forEach((navigationButton) => {
+      navigationButton.setAttribute("aria-expanded", String(navigationButton === button));
+    });
+    state.mobilePeekButton = button;
+    measure();
+  }
+
+  // Files the current tab down before raising the requested tab from below.
+  function switchMobilePeek(button) {
+    if (state.mobilePeekSwitchTimer !== null) {
+      state.mobilePeekSwitchButton = button;
       return;
     }
-    if (state.mobilePeekChangeTimer !== null) {
-      window.clearTimeout(state.mobilePeekChangeTimer);
-    }
-    mobilePeekSheet.classList.remove("is-changing");
-    void mobilePeekSheet.offsetWidth;
-    mobilePeekSheet.classList.add("is-changing");
-    state.mobilePeekChangeTimer = window.setTimeout(() => {
-      mobilePeekSheet.classList.remove("is-changing");
-      state.mobilePeekChangeTimer = null;
-    }, 180);
+    state.mobilePeekSwitchButton = button;
+    mobilePeekSheet.classList.add("is-closing");
+    mobilePeekSheet.classList.remove(CLASSES.visible);
+    state.mobilePeekSwitchTimer = window.setTimeout(() => {
+      const nextButton = state.mobilePeekSwitchButton;
+
+      state.mobilePeekSwitchButton = null;
+      state.mobilePeekSwitchTimer = null;
+      if (!state.mobilePeekOpen || !nextButton) {
+        return;
+      }
+      setMobilePeekContent(nextButton);
+      mobilePeekSheet.classList.remove("is-closing");
+      mobilePeekSheet.classList.add(CLASSES.visible);
+    }, CONFIG.mobilePeekSlideDuration);
   }
 
   // Opens a mobile-only color sheet for the selected navigation section.
@@ -1033,31 +1056,24 @@
     if (!mobilePeekSheet || !mobilePeekPanel || !usesMobilePeek() || !button) {
       return;
     }
-    const label = button.querySelector(".navigation-button-label")?.textContent?.trim() || "Explore";
-    const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
-    const wasOpen = state.mobilePeekOpen;
-
+    if (state.mobilePeekOpen) {
+      if (state.mobilePeekButton !== button) {
+        switchMobilePeek(button);
+      }
+      return;
+    }
     if (state.mobilePeekCloseTimer !== null) {
       window.clearTimeout(state.mobilePeekCloseTimer);
       state.mobilePeekCloseTimer = null;
     }
     mobilePeekSheet.classList.remove("is-closing");
     clearNavigationPreview();
-    updateMobilePeekFloor();
-    mobilePeekTitle.textContent = label;
-    mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
-    themeColor?.setAttribute("content", color || "#ffffff");
+    setMobilePeekContent(button);
     mobilePeekSheet.classList.add(CLASSES.visible);
     document.body.classList.add("is-mobile-peek-open");
     mobilePeekSheet.setAttribute("aria-hidden", "false");
-    navigationButtons.forEach((navigationButton) => {
-      navigationButton.setAttribute("aria-expanded", String(navigationButton === button));
-    });
     state.mobilePeekOpen = true;
     measure();
-    if (wasOpen) {
-      animateMobilePeekChange();
-    }
     window.requestAnimationFrame(() => mobilePeekClose?.focus({ preventScroll: true }));
   }
 
@@ -1081,15 +1097,16 @@
     clearMobilePeekDrag();
     mobilePeekSheet.classList.add("is-closing");
     mobilePeekSheet.classList.remove(CLASSES.visible);
-    mobilePeekSheet.classList.remove("is-changing");
     document.body.classList.remove("is-mobile-peek-open");
     mobilePeekSheet.setAttribute("aria-hidden", "true");
     navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
     state.mobilePeekOpen = false;
+    state.mobilePeekButton = null;
     state.mobilePeekFloor = 0;
-    if (state.mobilePeekChangeTimer !== null) {
-      window.clearTimeout(state.mobilePeekChangeTimer);
-      state.mobilePeekChangeTimer = null;
+    if (state.mobilePeekSwitchTimer !== null) {
+      window.clearTimeout(state.mobilePeekSwitchTimer);
+      state.mobilePeekSwitchTimer = null;
+      state.mobilePeekSwitchButton = null;
     }
     measure();
     if (state.mobilePeekCloseTimer !== null) {
