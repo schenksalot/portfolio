@@ -133,6 +133,7 @@
     mobileNavigationHoldTimer: null,
     mobilePeekOpen: false,
     mobilePeekPointerId: null,
+    mobilePeekFloor: 0,
     mobilePeekStartY: 0,
     navigationFrame: null,
     navigationMovement: 0,
@@ -990,6 +991,19 @@
     state.mobileNavigationHoldTimer = null;
   }
 
+  // Positions the peek tab beneath every navigation button and records its collision edge.
+  function updateMobilePeekFloor() {
+    if (!siteNavigation || !mobilePeekPanel) {
+      return;
+    }
+    const viewport = getViewport();
+    const navigationBounds = siteNavigation.getBoundingClientRect();
+    const floor = clamp(Math.ceil(navigationBounds.bottom + 12), 0, viewport.height);
+
+    state.mobilePeekFloor = floor;
+    mobilePeekPanel.style.setProperty("--mobile-peek-top", floor + "px");
+  }
+
   // Opens a mobile-only color sheet for the selected navigation section.
   function openMobilePeek(button) {
     if (!mobilePeekSheet || !mobilePeekPanel || !usesMobilePeek() || !button) {
@@ -999,6 +1013,7 @@
     const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
 
     clearNavigationPreview();
+    updateMobilePeekFloor();
     mobilePeekTitle.textContent = label;
     mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
     mobilePeekSheet.classList.add(CLASSES.visible);
@@ -1007,6 +1022,7 @@
       navigationButton.setAttribute("aria-expanded", String(navigationButton === button));
     });
     state.mobilePeekOpen = true;
+    measure();
     window.requestAnimationFrame(() => mobilePeekClose?.focus({ preventScroll: true }));
   }
 
@@ -1030,8 +1046,11 @@
     clearMobilePeekDrag();
     mobilePeekSheet.classList.remove(CLASSES.visible);
     mobilePeekSheet.setAttribute("aria-hidden", "true");
+    mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
     navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
     state.mobilePeekOpen = false;
+    state.mobilePeekFloor = 0;
+    measure();
   }
 
   // Begins a swipe gesture for dismissing the open mobile sheet.
@@ -1312,11 +1331,14 @@
   // Measures one logo's viewport travel bounds.
   function measureLogo(logo, viewport, inset) {
     const bounds = logo.element.getBoundingClientRect();
+    const floor = state.mobilePeekOpen && state.mobilePeekFloor > 0
+      ? state.mobilePeekFloor
+      : viewport.height;
 
     logo.width = bounds.width;
     logo.height = bounds.height;
     logo.maximumX = Math.max(inset, viewport.width - logo.width - inset);
-    logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
+    logo.maximumY = Math.max(inset, floor - logo.height - inset);
   }
 
   // Returns whether two logo boxes exceed the allowed visual overlap.
@@ -1482,7 +1504,12 @@
       logos.forEach((logo) => {
         updateResponsiveLogoSpeed(logo, inset);
         logo.x = clamp(logo.x, inset, logo.maximumX);
-        logo.y = clamp(logo.y, inset, logo.maximumY);
+        if (logo.y > logo.maximumY) {
+          logo.y = logo.maximumY;
+          logo.velocityY = -Math.abs(logo.velocityY);
+        } else {
+          logo.y = clamp(logo.y, inset, logo.maximumY);
+        }
       });
     }
     state.needsMeasure = false;
@@ -1883,6 +1910,8 @@
     state.needsMeasure = true;
     if (!usesMobilePeek()) {
       closeMobilePeek();
+    } else if (state.mobilePeekOpen) {
+      updateMobilePeekFloor();
     }
     fitNavigationLabels();
     if (state.frame === null) {
