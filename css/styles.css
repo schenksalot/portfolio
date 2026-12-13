@@ -280,13 +280,14 @@ body {
     padding: 1rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
     border: var(--zero);
     border-top: var(--nav-button-outline-width-hover) solid var(--color-ink);
-    background: var(--mobile-peek-color, var(--color-canvas));
+    background-color: var(--mobile-peek-color, var(--color-canvas));
     color: var(--color-ink);
     overflow: hidden;
     pointer-events: auto;
     touch-action: none;
     transform: translate3d(var(--zero), calc(100% + var(--nav-button-outline-width-hover)), var(--zero));
-    transition: transform 280ms cubic-bezier(0.22, 0.8, 0.2, 1);
+    transition: transform 280ms cubic-bezier(0.22, 0.8, 0.2, 1),
+      background-color 180ms cubic-bezier(0.22, 0.8, 0.2, 1);
   }
 
   .mobile-peek-sheet.is-visible .mobile-peek-sheet-panel {
@@ -340,12 +341,33 @@ body {
     align-self: end;
     margin-top: 1.5rem;
   }
+
+  .mobile-peek-sheet.is-changing .mobile-peek-sheet-panel > :not(.mobile-peek-sheet-close) {
+    animation: mobile-peek-change 180ms cubic-bezier(0.22, 0.8, 0.2, 1);
+  }
+
+  @keyframes mobile-peek-change {
+    from {
+      opacity: 0;
+      transform: translate3d(var(--zero), 0.5rem, var(--zero));
+    }
+
+    to {
+      opacity: 1;
+      transform: translate3d(var(--zero), var(--zero), var(--zero));
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bouncing-logo,
   .navigation-button-base,
-  .navigation-button-preview {
+  .navigation-button-preview,
+  .mobile-peek-sheet-panel {
     transition: none;
+  }
+
+  .mobile-peek-sheet-panel > * {
+    animation: none;
   }
 }

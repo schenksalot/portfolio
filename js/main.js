@@ -64,6 +64,7 @@
     mobilePeekScrim: ".mobile-peek-sheet-scrim",
     mobilePeekSheet: ".mobile-peek-sheet",
     mobilePeekTitle: "#mobile-peek-title",
+    themeColor: "meta[name=\"theme-color\"]",
     workPage: ".work-page",
     workProject: ".work-project",
     workStudy: ".work-study",
@@ -95,6 +96,7 @@
   const mobilePeekScrim = document.querySelector(SELECTORS.mobilePeekScrim);
   const mobilePeekSheet = document.querySelector(SELECTORS.mobilePeekSheet);
   const mobilePeekTitle = document.querySelector(SELECTORS.mobilePeekTitle);
+  const themeColor = document.querySelector(SELECTORS.themeColor);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
   const glassBack = document.querySelector(SELECTORS.glassBack);
   const workPage = document.querySelector(SELECTORS.workPage);
@@ -131,6 +133,7 @@
     mobileNavigationHoldButton: null,
     mobileNavigationHoldPointerId: null,
     mobileNavigationHoldTimer: null,
+    mobilePeekChangeTimer: null,
     mobilePeekOpen: false,
     mobilePeekPointerId: null,
     mobilePeekFloor: 0,
@@ -1004,6 +1007,23 @@
     mobilePeekPanel.style.setProperty("--mobile-peek-top", floor + "px");
   }
 
+  // Restarts the short content motion used when one open tab changes to another.
+  function animateMobilePeekChange() {
+    if (!mobilePeekSheet) {
+      return;
+    }
+    if (state.mobilePeekChangeTimer !== null) {
+      window.clearTimeout(state.mobilePeekChangeTimer);
+    }
+    mobilePeekSheet.classList.remove("is-changing");
+    void mobilePeekSheet.offsetWidth;
+    mobilePeekSheet.classList.add("is-changing");
+    state.mobilePeekChangeTimer = window.setTimeout(() => {
+      mobilePeekSheet.classList.remove("is-changing");
+      state.mobilePeekChangeTimer = null;
+    }, 180);
+  }
+
   // Opens a mobile-only color sheet for the selected navigation section.
   function openMobilePeek(button) {
     if (!mobilePeekSheet || !mobilePeekPanel || !usesMobilePeek() || !button) {
@@ -1011,11 +1031,13 @@
     }
     const label = button.querySelector(".navigation-button-label")?.textContent?.trim() || "Explore";
     const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
+    const wasOpen = state.mobilePeekOpen;
 
     clearNavigationPreview();
     updateMobilePeekFloor();
     mobilePeekTitle.textContent = label;
     mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
+    themeColor?.setAttribute("content", color || "#ffffff");
     mobilePeekSheet.classList.add(CLASSES.visible);
     mobilePeekSheet.setAttribute("aria-hidden", "false");
     navigationButtons.forEach((navigationButton) => {
@@ -1023,6 +1045,9 @@
     });
     state.mobilePeekOpen = true;
     measure();
+    if (wasOpen) {
+      animateMobilePeekChange();
+    }
     window.requestAnimationFrame(() => mobilePeekClose?.focus({ preventScroll: true }));
   }
 
@@ -1045,11 +1070,17 @@
     }
     clearMobilePeekDrag();
     mobilePeekSheet.classList.remove(CLASSES.visible);
+    mobilePeekSheet.classList.remove("is-changing");
     mobilePeekSheet.setAttribute("aria-hidden", "true");
     mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
     navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
     state.mobilePeekOpen = false;
     state.mobilePeekFloor = 0;
+    themeColor?.setAttribute("content", "#ffffff");
+    if (state.mobilePeekChangeTimer !== null) {
+      window.clearTimeout(state.mobilePeekChangeTimer);
+      state.mobilePeekChangeTimer = null;
+    }
     measure();
   }
 
@@ -1222,6 +1253,11 @@
     const target = event.target;
 
     if (target instanceof Element && target.closest(".site-navigation")) {
+      return;
+    }
+    if (state.mobilePeekOpen
+      && (!(target instanceof Element) || !target.closest(".mobile-peek-sheet-panel"))) {
+      closeMobilePeek();
       return;
     }
     if (document.activeElement instanceof HTMLElement) {
