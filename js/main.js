@@ -1039,6 +1039,7 @@
     mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
     themeColor?.setAttribute("content", color || "#ffffff");
     mobilePeekSheet.classList.add(CLASSES.visible);
+    document.body.classList.add("is-mobile-peek-open");
     mobilePeekSheet.setAttribute("aria-hidden", "false");
     navigationButtons.forEach((navigationButton) => {
       navigationButton.setAttribute("aria-expanded", String(navigationButton === button));
@@ -1071,6 +1072,7 @@
     clearMobilePeekDrag();
     mobilePeekSheet.classList.remove(CLASSES.visible);
     mobilePeekSheet.classList.remove("is-changing");
+    document.body.classList.remove("is-mobile-peek-open");
     mobilePeekSheet.setAttribute("aria-hidden", "true");
     mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
     navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));

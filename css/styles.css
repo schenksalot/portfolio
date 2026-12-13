@@ -260,17 +260,18 @@ body {
 
   .mobile-peek-sheet.is-visible {
     visibility: visible;
-    pointer-events: none;
+    pointer-events: auto;
   }
 
   .mobile-peek-sheet-scrim {
     position: absolute;
     inset: var(--zero);
-    pointer-events: none;
+    pointer-events: auto;
   }
 
   .mobile-peek-sheet-panel {
     position: absolute;
+    z-index: 1;
     top: var(--mobile-peek-top, 75svh);
     right: var(--zero);
     bottom: var(--zero);
@@ -288,6 +289,10 @@ body {
     transform: translate3d(var(--zero), calc(100% + var(--nav-button-outline-width-hover)), var(--zero));
     transition: transform 280ms cubic-bezier(0.22, 0.8, 0.2, 1),
       background-color 180ms cubic-bezier(0.22, 0.8, 0.2, 1);
+  }
+
+  body.is-mobile-peek-open .site-navigation {
+    z-index: calc(var(--layer-mobile-peek) + 1);
   }
 
   .mobile-peek-sheet.is-visible .mobile-peek-sheet-panel {
