@@ -22,12 +22,10 @@
   --nav-button-shape-easing: cubic-bezier(0.22, 0.8, 0.2, 1);
   --nav-font-weight: 600;
   --nav-font-weight-hover: 800;
-  --mobile-peek-slide-duration: 520ms;
   --glass-blur: 1rem;
   --glass-saturation: 125%;
   --layer-logo: 1;
   --layer-navigation: 3;
-  --layer-mobile-peek: 4;
   --logo-fade-duration: 800ms;
   --logo-fade-easing: ease-in-out;
   --logo-cursor: grab;
@@ -229,10 +227,6 @@ body {
   outline-offset: var(--focus-outline-offset);
 }
 
-.mobile-peek-sheet {
-  display: none;
-}
-
 @media (orientation: landscape) and (min-width: 35rem) {
   .site-navigation {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -249,126 +243,10 @@ body {
   }
 }
 
-@media (hover: none) and (pointer: coarse) {
-  .mobile-peek-sheet {
-    position: fixed;
-    z-index: var(--layer-mobile-peek);
-    inset: var(--zero);
-    display: block;
-    visibility: hidden;
-    pointer-events: none;
-    transition: visibility 0s linear var(--mobile-peek-slide-duration);
-  }
-
-  .mobile-peek-sheet.is-visible {
-    visibility: visible;
-    pointer-events: auto;
-    transition-delay: 0s;
-  }
-
-  .mobile-peek-sheet-scrim {
-    position: absolute;
-    inset: var(--zero);
-    pointer-events: auto;
-  }
-
-  .mobile-peek-sheet-panel {
-    position: absolute;
-    z-index: 1;
-    top: var(--mobile-peek-top, 75svh);
-    right: var(--zero);
-    bottom: var(--zero);
-    left: var(--zero);
-    display: grid;
-    align-content: start;
-    padding: 1rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
-    border: var(--zero);
-    border-top: var(--nav-button-outline-width-hover) solid var(--color-ink);
-    background-color: var(--mobile-peek-color, var(--color-canvas));
-    color: var(--color-ink);
-    overflow: hidden;
-    pointer-events: auto;
-    touch-action: none;
-    transform: translate3d(var(--zero), calc(100% + var(--nav-button-outline-width-hover)), var(--zero));
-    transition: transform var(--mobile-peek-slide-duration) cubic-bezier(0.16, 1, 0.3, 1),
-      background-color 180ms cubic-bezier(0.22, 0.8, 0.2, 1);
-  }
-
-  body.is-mobile-peek-open .site-navigation {
-    z-index: calc(var(--layer-mobile-peek) + 1);
-  }
-
-  .mobile-peek-sheet.is-visible .mobile-peek-sheet-panel {
-    transform: translate3d(var(--zero), var(--mobile-peek-drag-offset, var(--zero)), var(--zero));
-  }
-
-  .mobile-peek-sheet.is-dragging .mobile-peek-sheet-panel {
-    transition: none;
-  }
-
-  .mobile-peek-sheet.is-closing .mobile-peek-sheet-panel {
-    transition-timing-function: cubic-bezier(0.55, 0.05, 0.8, 0.4);
-  }
-
-  .mobile-peek-sheet-handle {
-    width: 2.5rem;
-    height: var(--nav-button-outline-width-hover);
-    margin: var(--zero) auto 1.25rem;
-    background: var(--color-ink);
-  }
-
-  .mobile-peek-sheet-close {
-    position: absolute;
-    top: 1rem;
-    right: 1.25rem;
-    padding: 0.25rem;
-    border: var(--zero);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: var(--nav-font-weight-hover);
-    text-transform: uppercase;
-  }
-
-  .mobile-peek-sheet-kicker,
-  .mobile-peek-sheet-hint {
-    margin: var(--zero);
-    font-size: 0.875rem;
-    font-weight: var(--nav-font-weight);
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-  }
-
-  .mobile-peek-sheet-panel h2 {
-    margin: 0.25rem var(--zero) auto;
-    font-size: clamp(2.25rem, 14vw, 5rem);
-    font-weight: var(--nav-font-weight-hover);
-    line-height: 0.8;
-    letter-spacing: -0.05em;
-    text-transform: uppercase;
-  }
-
-  .mobile-peek-sheet-hint {
-    align-self: end;
-    margin-top: 1.5rem;
-  }
-
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bouncing-logo,
   .navigation-button-base,
-  .navigation-button-preview,
-  .mobile-peek-sheet-panel {
-    transition: none;
-  }
-
-  .mobile-peek-sheet-panel > * {
-    animation: none;
-  }
-
-  .mobile-peek-sheet {
+  .navigation-button-preview {
     transition: none;
   }
 }
