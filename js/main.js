@@ -1035,19 +1035,16 @@
       return;
     }
     state.mobilePeekSwitchButton = button;
-    mobilePeekSheet.classList.add("is-closing");
-    mobilePeekSheet.classList.remove(CLASSES.visible);
+    closeMobilePeek();
     state.mobilePeekSwitchTimer = window.setTimeout(() => {
       const nextButton = state.mobilePeekSwitchButton;
 
       state.mobilePeekSwitchButton = null;
       state.mobilePeekSwitchTimer = null;
-      if (!state.mobilePeekOpen || !nextButton) {
+      if (state.mobilePeekOpen || !nextButton) {
         return;
       }
-      setMobilePeekContent(nextButton);
-      mobilePeekSheet.classList.remove("is-closing");
-      mobilePeekSheet.classList.add(CLASSES.visible);
+      openMobilePeek(nextButton);
     }, CONFIG.mobilePeekSlideDuration);
   }
 
@@ -1091,7 +1088,15 @@
 
   // Hides the mobile sheet and restores the unfocused navigation state.
   function closeMobilePeek() {
-    if (!mobilePeekSheet || !state.mobilePeekOpen) {
+    if (!mobilePeekSheet) {
+      return;
+    }
+    if (!state.mobilePeekOpen) {
+      if (state.mobilePeekSwitchTimer !== null) {
+        window.clearTimeout(state.mobilePeekSwitchTimer);
+        state.mobilePeekSwitchTimer = null;
+        state.mobilePeekSwitchButton = null;
+      }
       return;
     }
     clearMobilePeekDrag();
