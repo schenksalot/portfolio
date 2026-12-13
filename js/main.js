@@ -24,8 +24,10 @@
     navigationScrollSpeed: 0.2,
     navigationSettleDistance: 0.1,
     navigationSmoothing: 18,
+    navigationTiltRange: 24,
+    navigationTiltSmoothing: 0.18,
     pageScrollMode: 2,
-    alexSpeed: 110,
+    alexSpeed: 120,
     cornerHoldProgress: 0.78,
     cornerReleaseProgress: 0.93,
     cornerReleaseRadius: 0.25,
@@ -39,7 +41,7 @@
     logoFadeMinimumDuration: 360,
     minimumMomentumSpeed: 40,
     momentumDamping: 0.75,
-    schenkSpeed: 90,
+    schenkSpeed: 100,
     fullSpeedTravelDistance: 400,
     throwMaximumSpeed: 600,
     throwRecoveryDuration: 2200,
@@ -64,6 +66,7 @@
     dragging: "is-dragging",
     faded: "is-faded",
     moving: "is-moving",
+    preview: "is-preview",
     expanded: "is-expanded",
     visible: "is-visible",
   };
@@ -125,7 +128,14 @@
     navigationTouchTimestamp: 0,
     navigationTouchVelocityY: 0,
     navigationTouchY: null,
+    navigationTiltButton: null,
+    navigationTiltOriginX: null,
+    navigationTiltOriginY: null,
+    navigationTiltX: 0,
+    navigationTiltY: 0,
+    navigationOrientationPermission: "unknown",
     needsMeasure: true,
+    previewButton: null,
   };
   const logos = logoElements.map((element) => ({
     element,
@@ -146,6 +156,49 @@
   // Returns whether the visitor has asked for reduced motion.
   function prefersReducedMotion() {
     return reducedMotionQuery.matches;
+  }
+
+  // Fits every label inside its button after layout or font metrics change.
+  function fitNavigationLabels() {
+    let fittedFontSize = Number.POSITIVE_INFINITY;
+    const measurements = navigationButtons.map((button) => {
+      const label = button.querySelector(".navigation-button-label");
+
+      if (!label) {
+        return null;
+      }
+      button.style.removeProperty("--navigation-fitted-font-size");
+      const styles = getComputedStyle(button);
+      const labelStyles = getComputedStyle(label);
+      const padding = Number.parseFloat(styles.paddingLeft) + Number.parseFloat(styles.paddingRight);
+      const outline = Number.parseFloat(
+        styles.getPropertyValue("--nav-button-outline-width"),
+      ) || 0;
+      const availableWidth = button.clientWidth - padding - (outline * 2) - 8;
+      const labelWidth = label.scrollWidth;
+      const fontSize = Number.parseFloat(labelStyles.fontSize);
+
+      if (availableWidth > 0 && Number.isFinite(fontSize)) {
+        fittedFontSize = Math.min(
+          fittedFontSize,
+          fontSize,
+          fontSize * (availableWidth / labelWidth),
+        );
+      }
+      return { button, fontSize };
+    });
+
+    if (!Number.isFinite(fittedFontSize)) {
+      return;
+    }
+    measurements.forEach((measurement) => {
+      if (measurement && Number.isFinite(measurement.fontSize)) {
+        measurement.button.style.setProperty(
+          "--navigation-fitted-font-size",
+          fittedFontSize + "px",
+        );
+      }
+    });
   }
 
   // Reads the edge inset from the shared stylesheet.
@@ -462,6 +515,7 @@
     if (state.activePage !== "work" || !workPage) {
       return;
     }
+    glassExpansion?.classList.add(CLASSES.expanded);
     setElementInert(workPage, false);
     workPage.setAttribute("aria-hidden", "false");
     workPage.classList.add(CLASSES.visible);
@@ -483,7 +537,7 @@
     state.activePage = "";
   }
 
-  // Shows one study in place and returns the remaining projects to the index.
+  // Expands one study directly below its project row, or collapses the active row.
   function selectWorkStudy(event) {
     const button = event.currentTarget;
     const studyId = button.dataset.study;
@@ -492,14 +546,15 @@
     if (!selectedStudy) {
       return;
     }
+    const shouldExpand = selectedStudy.hidden;
     workProjectButtons.forEach((projectButton) => {
-      const isSelected = projectButton === button;
+      const isSelected = shouldExpand && projectButton === button;
 
       projectButton.classList.toggle(CLASSES.active, isSelected);
       projectButton.setAttribute("aria-expanded", String(isSelected));
     });
     workStudies.forEach((study) => {
-      const isSelected = study === selectedStudy;
+      const isSelected = shouldExpand && study === selectedStudy;
 
       study.classList.toggle(CLASSES.active, isSelected);
       study.hidden = !isSelected;
@@ -687,9 +742,297 @@
     animateGlass(state.expandedButton, false);
   }
 
-  // Opens the glass from the clicked navigation button.
-  function handleNavigationClick(event) {
-    openGlass(event.currentTarget);
+  // Maps the full button plane onto its live four-point polygon.
+  function updateNavigationLabelTransform(button, points, bounds) {
+    const [topLeft, topRight, bottomRight, bottomLeft] = points.map((point) => [
+      (point[0] / 100) * bounds.width,
+      (point[1] / 100) * bounds.height,
+    ]);
+    const [x0, y0] = topLeft;
+    const [x1, y1] = topRight;
+    const [x2, y2] = bottomRight;
+    const [x3, y3] = bottomLeft;
+    const firstX = x1 - x2;
+    const secondX = x3 - x2;
+    const thirdX = x2 - x1 - x3 + x0;
+    const firstY = y1 - y2;
+    const secondY = y3 - y2;
+    const thirdY = y2 - y1 - y3 + y0;
+    const determinant = (firstX * secondY) - (secondX * firstY);
+
+    if (Math.abs(determinant) < Number.EPSILON) {
+      button.style.removeProperty("--navigation-label-transform");
+      return;
+    }
+    const perspectiveX = ((thirdX * secondY) - (secondX * thirdY)) / determinant;
+    const perspectiveY = ((firstX * thirdY) - (thirdX * firstY)) / determinant;
+    const scaleX = (x1 * (perspectiveX + 1)) - x0;
+    const skewX = (x3 * (perspectiveY + 1)) - x0;
+    const skewY = (y1 * (perspectiveX + 1)) - y0;
+    const scaleY = (y3 * (perspectiveY + 1)) - y0;
+    const values = [
+      scaleX / bounds.width,
+      skewY / bounds.width,
+      0,
+      perspectiveX / bounds.width,
+      skewX / bounds.height,
+      scaleY / bounds.height,
+      0,
+      perspectiveY / bounds.height,
+      0,
+      0,
+      1,
+      0,
+      x0,
+      y0,
+      0,
+      1,
+    ];
+
+    button.style.setProperty(
+      "--navigation-label-transform",
+      "matrix3d(" + values.map((value) => value.toFixed(8)).join(", ") + ")",
+    );
+  }
+
+  // Maps one normalized direction to the four-sided live button shape.
+  function updateNavigationPolygonFromPosition(button, x, y) {
+    const polygon = button.querySelector(".navigation-button-preview");
+    const bounds = button.getBoundingClientRect();
+
+    if (!polygon || bounds.width === 0 || bounds.height === 0) {
+      return;
+    }
+    const normalizedX = clamp(x, -1, 1);
+    const normalizedY = clamp(y, -1, 1);
+    const responseX = -normalizedX;
+    const responseY = -normalizedY;
+    const distance = Math.min(Math.hypot(normalizedX, normalizedY), 1);
+    const depth = 2 + ((1 - distance) * 1.5);
+    const shiftX = responseX * 1.1;
+    const shiftY = responseY * 1.2;
+    const topWidthSkew = responseY * 0.85;
+    const bottomWidthSkew = -responseY * 0.4;
+    const leftHeightSkew = responseX * 0.75;
+    const rightHeightSkew = -responseX * 0.35;
+    const points = [
+      [
+        depth + shiftX + topWidthSkew,
+        depth + shiftY + leftHeightSkew,
+      ],
+      [
+        100 - depth + shiftX - topWidthSkew,
+        depth + shiftY + rightHeightSkew,
+      ],
+      [
+        100 - depth + shiftX - bottomWidthSkew,
+        100 - depth + shiftY - rightHeightSkew,
+      ],
+      [
+        depth + shiftX + bottomWidthSkew,
+        100 - depth + shiftY - leftHeightSkew,
+      ],
+    ];
+
+    polygon.setAttribute(
+      "points",
+      points.map((point) => point.map(formatCoordinate).join(",")).join(" "),
+    );
+    updateNavigationLabelTransform(button, points, bounds);
+  }
+
+  // Tilts the four-sided preview away from the pointer without leaving its bounds.
+  function updateNavigationPolygon(button, pointer) {
+    const bounds = button.getBoundingClientRect();
+
+    if (bounds.width === 0 || bounds.height === 0
+      || !Number.isFinite(pointer?.clientX) || !Number.isFinite(pointer?.clientY)) {
+      return;
+    }
+    updateNavigationPolygonFromPosition(
+      button,
+      ((pointer.clientX - bounds.left) / bounds.width * 2) - 1,
+      ((pointer.clientY - bounds.top) / bounds.height * 2) - 1,
+    );
+  }
+
+  // Uses a stable, roomier four-sided shape when orientation input is unavailable.
+  function updateNavigationFallbackPolygon(button) {
+    const polygon = button.querySelector(".navigation-button-preview");
+    const bounds = button.getBoundingClientRect();
+    const points = [
+      [-2.4, -1.4],
+      [102, 1.2],
+      [101.2, 103.8],
+      [-0.8, 96.4],
+    ];
+
+    if (!polygon || bounds.width === 0 || bounds.height === 0) {
+      return;
+    }
+    polygon.setAttribute(
+      "points",
+      points.map((point) => point.map(formatCoordinate).join(",")).join(" "),
+    );
+    updateNavigationLabelTransform(button, points, bounds);
+  }
+
+  // Converts the device's current physical tilt into page-relative axes.
+  function getNavigationTilt(event) {
+    if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) {
+      return null;
+    }
+    const isLandscape = window.matchMedia("(orientation: landscape)").matches;
+
+    return isLandscape
+      ? { x: -event.beta, y: event.gamma }
+      : { x: event.gamma, y: event.beta };
+  }
+
+  // Stops reading orientation once the touch-preview has been released.
+  function stopNavigationTilt() {
+    window.removeEventListener("deviceorientation", handleNavigationOrientation);
+    state.navigationTiltButton = null;
+    state.navigationTiltOriginX = null;
+    state.navigationTiltOriginY = null;
+    state.navigationTiltX = 0;
+    state.navigationTiltY = 0;
+  }
+
+  // Smoothly maps changes in the held-device angle onto the button's lean.
+  function handleNavigationOrientation(event) {
+    const button = state.navigationTiltButton;
+    const tilt = getNavigationTilt(event);
+
+    if (!button || state.previewButton !== button || !tilt) {
+      return;
+    }
+    if (state.navigationTiltOriginX === null || state.navigationTiltOriginY === null) {
+      state.navigationTiltOriginX = tilt.x;
+      state.navigationTiltOriginY = tilt.y;
+    }
+    const targetX = clamp(
+      (tilt.x - state.navigationTiltOriginX) / CONFIG.navigationTiltRange,
+      -1,
+      1,
+    );
+    const targetY = clamp(
+      (tilt.y - state.navigationTiltOriginY) / CONFIG.navigationTiltRange,
+      -1,
+      1,
+    );
+
+    state.navigationTiltX += (targetX - state.navigationTiltX) * CONFIG.navigationTiltSmoothing;
+    state.navigationTiltY += (targetY - state.navigationTiltY) * CONFIG.navigationTiltSmoothing;
+    updateNavigationPolygonFromPosition(button, state.navigationTiltX, state.navigationTiltY);
+  }
+
+  // Starts orientation control from a touch gesture, or retains the shaped fallback.
+  async function enableNavigationTilt(button) {
+    const OrientationEvent = window.DeviceOrientationEvent;
+
+    updateNavigationFallbackPolygon(button);
+    if (!OrientationEvent || state.navigationOrientationPermission === "denied") {
+      return;
+    }
+    if (typeof OrientationEvent.requestPermission === "function"
+      && state.navigationOrientationPermission !== "granted") {
+      try {
+        const permission = await OrientationEvent.requestPermission();
+
+        state.navigationOrientationPermission = permission;
+      } catch {
+        state.navigationOrientationPermission = "denied";
+      }
+    } else {
+      state.navigationOrientationPermission = "granted";
+    }
+    if (state.previewButton !== button || state.navigationOrientationPermission !== "granted") {
+      return;
+    }
+    stopNavigationTilt();
+    state.navigationTiltButton = button;
+    window.addEventListener("deviceorientation", handleNavigationOrientation, { passive: true });
+  }
+
+  // Reveals one navigation button's color and shape, then pauses the logos.
+  function setNavigationPreview(button, pointer) {
+    if (!button) {
+      return;
+    }
+    updateNavigationPolygon(button, pointer);
+    state.previewButton = button;
+    navigationButtons.forEach((navigationButton) => {
+      navigationButton.classList.toggle(CLASSES.preview, navigationButton === button);
+    });
+    window.requestAnimationFrame(fitNavigationLabels);
+    stop();
+  }
+
+  // Restores the quiet navigation state after a pointer or focus leaves it.
+  function clearNavigationPreview() {
+    stopNavigationTilt();
+    state.previewButton = null;
+    navigationButtons.forEach((navigationButton) => {
+      navigationButton.classList.remove(CLASSES.preview);
+      navigationButton.style.removeProperty("--navigation-label-transform");
+    });
+    window.requestAnimationFrame(fitNavigationLabels);
+    start();
+  }
+
+  // Lets a first touch use the same preview state as a mouse hover.
+  function handleNavigationPointerDown(event) {
+    if (event.pointerType === "touch") {
+      setNavigationPreview(event.currentTarget, event);
+      void enableNavigationTilt(event.currentTarget);
+    }
+  }
+
+  // Previews a button for mouse, pen, and keyboard visitors.
+  function handleNavigationPointerEnter(event) {
+    if (event.pointerType !== "touch") {
+      setNavigationPreview(event.currentTarget, event);
+    }
+  }
+
+  // Continuously reorients the preview away from the mouse position.
+  function handleNavigationPointerMove(event) {
+    if (event.pointerType !== "touch") {
+      updateNavigationPolygon(event.currentTarget, event);
+    }
+  }
+
+  // Clears a mouse or pen preview after leaving the navigation control.
+  function handleNavigationPointerLeave(event) {
+    if (event.pointerType !== "touch") {
+      clearNavigationPreview();
+    }
+  }
+
+  // Keeps the preview available while navigating the controls by keyboard.
+  function handleNavigationFocusIn(event) {
+    setNavigationPreview(event.currentTarget);
+  }
+
+  // Removes a keyboard preview only after focus has left the entire navigation.
+  function handleNavigationFocusOut(event) {
+    if (!siteNavigation?.contains(event.relatedTarget)) {
+      clearNavigationPreview();
+    }
+  }
+
+  // Treats a tap away from the controls as leaving a touch-hover state.
+  function handleDocumentPointerDown(event) {
+    const target = event.target;
+
+    if (target instanceof Element && target.closest(".site-navigation")) {
+      return;
+    }
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    clearNavigationPreview();
   }
 
   // Closes the glass when its full-screen surface is clicked.
@@ -708,10 +1051,6 @@
   function handleKeydown(event) {
     if (isZoomShortcut(event)) {
       event.preventDefault();
-      return;
-    }
-    if (event.key === "Escape") {
-      closeGlass();
     }
   }
 
@@ -1332,15 +1671,13 @@
     resolveCollisions(inset);
     state.lastTimestamp = timestamp;
     renderLogos();
-    fadeCoveredLogos();
     state.frame = window.requestAnimationFrame(animate);
   }
 
   // Starts motion only when animation is supported and permitted.
   function start() {
     if (!logos.length || state.frame !== null || prefersReducedMotion()
-      || !("requestAnimationFrame" in window)
-      || glassExpansion?.classList.contains(CLASSES.expanded)) {
+      || !("requestAnimationFrame" in window)) {
       return;
     }
     if (state.needsMeasure) {
@@ -1364,7 +1701,7 @@
   // Schedules fresh dimensions after the viewport or art size changes.
   function scheduleMeasure() {
     state.needsMeasure = true;
-    reboundNavigation();
+    fitNavigationLabels();
     if (state.frame === null) {
       measure();
     }
@@ -1391,13 +1728,9 @@
   // Wires layout, image, visibility, and motion-preference events.
   function wireEvents() {
     window.addEventListener("resize", scheduleMeasure, { passive: true });
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: false });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
+    document.addEventListener("pointerdown", handleDocumentPointerDown);
     document.addEventListener("gesturestart", preventZoomGesture, { passive: false });
     document.addEventListener("gesturechange", preventZoomGesture, { passive: false });
     if (window.visualViewport) {
@@ -1405,12 +1738,12 @@
       window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
     }
     navigationButtons.forEach((button) => {
-      button.addEventListener("click", handleNavigationClick);
-    });
-    glassExpansion?.addEventListener("click", handleGlassClick);
-    glassBack?.addEventListener("click", handleGlassBackClick);
-    workProjectButtons.forEach((button) => {
-      button.addEventListener("click", selectWorkStudy);
+      button.addEventListener("pointerdown", handleNavigationPointerDown);
+      button.addEventListener("pointerenter", handleNavigationPointerEnter);
+      button.addEventListener("pointermove", handleNavigationPointerMove);
+      button.addEventListener("pointerleave", handleNavigationPointerLeave);
+      button.addEventListener("focusin", handleNavigationFocusIn);
+      button.addEventListener("focusout", handleNavigationFocusOut);
     });
     logos.forEach((logo) => {
       const image = logo.element.querySelector(SELECTORS.image);
@@ -1440,6 +1773,8 @@
       return;
     }
     wireEvents();
+    fitNavigationLabels();
+    document.fonts?.ready?.then(fitNavigationLabels);
     measure();
     start();
   }
