@@ -20,6 +20,9 @@
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 0.85,
     mobilePeekDismissDistance: 84,
+    mobilePeekMaximumUpwardPull: 30,
+    mobilePeekSlideDuration: 520,
+    mobilePeekUpwardResistance: 0.16,
     navigationOverscrollResistance: 0.25,
     navigationInitialFrameDuration: 1 / 60,
     navigationReleaseDelay: 140,
@@ -1038,6 +1041,7 @@
       window.clearTimeout(state.mobilePeekCloseTimer);
       state.mobilePeekCloseTimer = null;
     }
+    mobilePeekSheet.classList.remove("is-closing");
     clearNavigationPreview();
     updateMobilePeekFloor();
     mobilePeekTitle.textContent = label;
@@ -1075,6 +1079,7 @@
       return;
     }
     clearMobilePeekDrag();
+    mobilePeekSheet.classList.add("is-closing");
     mobilePeekSheet.classList.remove(CLASSES.visible);
     mobilePeekSheet.classList.remove("is-changing");
     document.body.classList.remove("is-mobile-peek-open");
@@ -1096,8 +1101,9 @@
       }
       mobilePeekPanel?.style.removeProperty("--mobile-peek-top");
       themeColor?.setAttribute("content", "#ffffff");
+      mobilePeekSheet?.classList.remove("is-closing");
       state.mobilePeekCloseTimer = null;
-    }, 280);
+    }, CONFIG.mobilePeekSlideDuration);
   }
 
   // Begins a swipe gesture for dismissing the open mobile sheet.
@@ -1110,12 +1116,18 @@
     mobilePeekPanel.setPointerCapture?.(event.pointerId);
   }
 
-  // Lets the bottom sheet follow a downward finger movement.
+  // Lets the bottom sheet follow a downward pull and softly resist an upward pull.
   function handleMobilePeekPointerMove(event) {
     if (state.mobilePeekPointerId !== event.pointerId || !mobilePeekPanel) {
       return;
     }
-    const distance = Math.max(0, event.clientY - state.mobilePeekStartY);
+    const rawDistance = event.clientY - state.mobilePeekStartY;
+    const distance = rawDistance < 0
+      ? Math.max(
+        rawDistance * CONFIG.mobilePeekUpwardResistance,
+        -CONFIG.mobilePeekMaximumUpwardPull,
+      )
+      : rawDistance;
 
     event.preventDefault();
     mobilePeekSheet?.classList.add(CLASSES.dragging);
