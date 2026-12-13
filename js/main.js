@@ -12,12 +12,14 @@
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
+    mobileNavigationHoldDuration: 380,
     mobileNavigationMomentumDamping: 6.5,
     mobileNavigationMomentumMinimumSpeed: 30,
     mobileNavigationScrollSpeed: 0.65,
     mobileThrowMaximumSpeed: 700,
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 0.85,
+    mobilePeekDismissDistance: 84,
     navigationOverscrollResistance: 0.25,
     navigationInitialFrameDuration: 1 / 60,
     navigationReleaseDelay: 140,
@@ -57,6 +59,11 @@
     logo: ".bouncing-logo",
     navigation: ".site-navigation",
     navigationButton: ".site-navigation button",
+    mobilePeekClose: ".mobile-peek-sheet-close",
+    mobilePeekPanel: ".mobile-peek-sheet-panel",
+    mobilePeekScrim: ".mobile-peek-sheet-scrim",
+    mobilePeekSheet: ".mobile-peek-sheet",
+    mobilePeekTitle: "#mobile-peek-title",
     workPage: ".work-page",
     workProject: ".work-project",
     workStudy: ".work-study",
@@ -83,6 +90,11 @@
   const logoElements = Array.from(document.querySelectorAll(SELECTORS.logo));
   const navigationButtons = Array.from(document.querySelectorAll(SELECTORS.navigationButton));
   const siteNavigation = document.querySelector(SELECTORS.navigation);
+  const mobilePeekClose = document.querySelector(SELECTORS.mobilePeekClose);
+  const mobilePeekPanel = document.querySelector(SELECTORS.mobilePeekPanel);
+  const mobilePeekScrim = document.querySelector(SELECTORS.mobilePeekScrim);
+  const mobilePeekSheet = document.querySelector(SELECTORS.mobilePeekSheet);
+  const mobilePeekTitle = document.querySelector(SELECTORS.mobilePeekTitle);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
   const glassBack = document.querySelector(SELECTORS.glassBack);
   const workPage = document.querySelector(SELECTORS.workPage);
@@ -115,6 +127,13 @@
     isGlassOpening: false,
     lastTimestamp: 0,
     logoFadeStarted: false,
+    mobileNavigationHoldActivated: false,
+    mobileNavigationHoldButton: null,
+    mobileNavigationHoldPointerId: null,
+    mobileNavigationHoldTimer: null,
+    mobilePeekOpen: false,
+    mobilePeekPointerId: null,
+    mobilePeekStartY: 0,
     navigationFrame: null,
     navigationMovement: 0,
     navigationMomentumFrame: null,
@@ -955,6 +974,159 @@
     window.addEventListener("deviceorientation", handleNavigationOrientation, { passive: true });
   }
 
+  // Limits the sheet interaction to touch-first devices, preserving desktop hover behavior.
+  function usesMobilePeek() {
+    return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  }
+
+  // Clears a pending or active press-and-hold gesture on a navigation button.
+  function clearMobileNavigationHold() {
+    if (state.mobileNavigationHoldTimer !== null) {
+      window.clearTimeout(state.mobileNavigationHoldTimer);
+    }
+    state.mobileNavigationHoldActivated = false;
+    state.mobileNavigationHoldButton = null;
+    state.mobileNavigationHoldPointerId = null;
+    state.mobileNavigationHoldTimer = null;
+  }
+
+  // Opens a mobile-only color sheet for the selected navigation section.
+  function openMobilePeek(button) {
+    if (!mobilePeekSheet || !mobilePeekPanel || !usesMobilePeek() || !button) {
+      return;
+    }
+    const label = button.querySelector(".navigation-button-label")?.textContent?.trim() || "Explore";
+    const color = getComputedStyle(button).getPropertyValue("--navigation-button-color").trim();
+
+    clearNavigationPreview();
+    mobilePeekTitle.textContent = label;
+    mobilePeekPanel.style.setProperty("--mobile-peek-color", color);
+    mobilePeekSheet.classList.add(CLASSES.visible);
+    mobilePeekSheet.setAttribute("aria-hidden", "false");
+    navigationButtons.forEach((navigationButton) => {
+      navigationButton.setAttribute("aria-expanded", String(navigationButton === button));
+    });
+    state.mobilePeekOpen = true;
+    window.requestAnimationFrame(() => mobilePeekClose?.focus({ preventScroll: true }));
+  }
+
+  // Resets any partial swipe so the next sheet opening begins at its resting position.
+  function clearMobilePeekDrag() {
+    if (state.mobilePeekPointerId !== null
+      && mobilePeekPanel?.hasPointerCapture?.(state.mobilePeekPointerId)) {
+      mobilePeekPanel.releasePointerCapture?.(state.mobilePeekPointerId);
+    }
+    state.mobilePeekPointerId = null;
+    state.mobilePeekStartY = 0;
+    mobilePeekSheet?.classList.remove(CLASSES.dragging);
+    mobilePeekPanel?.style.removeProperty("--mobile-peek-drag-offset");
+  }
+
+  // Hides the mobile sheet and restores the unfocused navigation state.
+  function closeMobilePeek() {
+    if (!mobilePeekSheet || !state.mobilePeekOpen) {
+      return;
+    }
+    clearMobilePeekDrag();
+    mobilePeekSheet.classList.remove(CLASSES.visible);
+    mobilePeekSheet.setAttribute("aria-hidden", "true");
+    navigationButtons.forEach((button) => button.setAttribute("aria-expanded", "false"));
+    state.mobilePeekOpen = false;
+  }
+
+  // Begins a swipe gesture for dismissing the open mobile sheet.
+  function handleMobilePeekPointerDown(event) {
+    if (event.pointerType !== "touch" || !state.mobilePeekOpen || !mobilePeekPanel) {
+      return;
+    }
+    state.mobilePeekPointerId = event.pointerId;
+    state.mobilePeekStartY = event.clientY;
+    mobilePeekPanel.setPointerCapture?.(event.pointerId);
+  }
+
+  // Lets the bottom sheet follow a downward finger movement.
+  function handleMobilePeekPointerMove(event) {
+    if (state.mobilePeekPointerId !== event.pointerId || !mobilePeekPanel) {
+      return;
+    }
+    const distance = Math.max(0, event.clientY - state.mobilePeekStartY);
+
+    event.preventDefault();
+    mobilePeekSheet?.classList.add(CLASSES.dragging);
+    mobilePeekPanel.style.setProperty("--mobile-peek-drag-offset", formatCoordinate(distance) + "px");
+  }
+
+  // Dismisses a sufficiently far downward swipe and otherwise returns the sheet to place.
+  function handleMobilePeekPointerUp(event) {
+    if (state.mobilePeekPointerId !== event.pointerId) {
+      return;
+    }
+    const distance = Math.max(0, event.clientY - state.mobilePeekStartY);
+
+    clearMobilePeekDrag();
+    if (distance >= CONFIG.mobilePeekDismissDistance) {
+      closeMobilePeek();
+    }
+  }
+
+  // Starts a hold timer so a quick touch can open the sheet and a hold can tilt the button.
+  function startMobileNavigationHold(event) {
+    const button = event.currentTarget;
+
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
+    event.preventDefault();
+    clearMobileNavigationHold();
+    state.mobileNavigationHoldButton = button;
+    state.mobileNavigationHoldPointerId = event.pointerId;
+    button.setPointerCapture?.(event.pointerId);
+    state.mobileNavigationHoldTimer = window.setTimeout(() => {
+      if (!state.mobileNavigationHoldButton || state.mobileNavigationHoldPointerId === null) {
+        return;
+      }
+      state.mobileNavigationHoldActivated = true;
+      setNavigationPreview(state.mobileNavigationHoldButton);
+      void enableNavigationTilt(state.mobileNavigationHoldButton);
+    }, CONFIG.mobileNavigationHoldDuration);
+  }
+
+  // Opens a sheet on a quick tap; releasing a hold exits its temporary tilt state.
+  function handleMobileNavigationPointerUp(event) {
+    if (state.mobileNavigationHoldPointerId !== event.pointerId) {
+      return;
+    }
+    const button = state.mobileNavigationHoldButton;
+    const wasHold = state.mobileNavigationHoldActivated;
+
+    if (button?.hasPointerCapture?.(event.pointerId)) {
+      button.releasePointerCapture?.(event.pointerId);
+    }
+    clearMobileNavigationHold();
+    if (wasHold) {
+      clearNavigationPreview();
+      return;
+    }
+    openMobilePeek(button);
+  }
+
+  // Cancels a held touch without opening content.
+  function handleMobileNavigationPointerCancel(event) {
+    if (state.mobileNavigationHoldPointerId !== event.pointerId) {
+      return;
+    }
+    const button = state.mobileNavigationHoldButton;
+    const wasHold = state.mobileNavigationHoldActivated;
+
+    if (button?.hasPointerCapture?.(event.pointerId)) {
+      button.releasePointerCapture?.(event.pointerId);
+    }
+    clearMobileNavigationHold();
+    if (wasHold) {
+      clearNavigationPreview();
+    }
+  }
+
   // Reveals one navigation button's color and shape, then pauses the logos.
   function setNavigationPreview(button, pointer) {
     if (!button) {
@@ -981,9 +1153,13 @@
     start();
   }
 
-  // Lets a first touch use the same preview state as a mouse hover.
+  // Makes a quick mobile tap open the sheet; a press-and-hold retains tilt control.
   function handleNavigationPointerDown(event) {
     if (event.pointerType === "touch") {
+      if (usesMobilePeek()) {
+        startMobileNavigationHold(event);
+        return;
+      }
       setNavigationPreview(event.currentTarget, event);
       void enableNavigationTilt(event.currentTarget);
     }
@@ -1051,6 +1227,10 @@
   function handleKeydown(event) {
     if (isZoomShortcut(event)) {
       event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape") {
+      closeMobilePeek();
     }
   }
 
@@ -1701,6 +1881,9 @@
   // Schedules fresh dimensions after the viewport or art size changes.
   function scheduleMeasure() {
     state.needsMeasure = true;
+    if (!usesMobilePeek()) {
+      closeMobilePeek();
+    }
     fitNavigationLabels();
     if (state.frame === null) {
       measure();
@@ -1739,12 +1922,22 @@
     }
     navigationButtons.forEach((button) => {
       button.addEventListener("pointerdown", handleNavigationPointerDown);
+      button.addEventListener("pointerup", handleMobileNavigationPointerUp);
+      button.addEventListener("pointercancel", handleMobileNavigationPointerCancel);
+      button.addEventListener("lostpointercapture", handleMobileNavigationPointerCancel);
       button.addEventListener("pointerenter", handleNavigationPointerEnter);
       button.addEventListener("pointermove", handleNavigationPointerMove);
       button.addEventListener("pointerleave", handleNavigationPointerLeave);
       button.addEventListener("focusin", handleNavigationFocusIn);
       button.addEventListener("focusout", handleNavigationFocusOut);
     });
+    mobilePeekScrim?.addEventListener("pointerdown", closeMobilePeek);
+    mobilePeekClose?.addEventListener("click", closeMobilePeek);
+    mobilePeekPanel?.addEventListener("pointerdown", handleMobilePeekPointerDown);
+    mobilePeekPanel?.addEventListener("pointermove", handleMobilePeekPointerMove);
+    mobilePeekPanel?.addEventListener("pointerup", handleMobilePeekPointerUp);
+    mobilePeekPanel?.addEventListener("pointercancel", handleMobilePeekPointerUp);
+    mobilePeekPanel?.addEventListener("lostpointercapture", handleMobilePeekPointerUp);
     logos.forEach((logo) => {
       const image = logo.element.querySelector(SELECTORS.image);
 
