@@ -22,8 +22,6 @@
   --nav-button-shape-easing: cubic-bezier(0.22, 0.8, 0.2, 1);
   --nav-font-weight: 600;
   --nav-font-weight-hover: 800;
-  --nav-label-transition-duration: 220ms;
-  --nav-label-transition-easing: cubic-bezier(0.22, 0.8, 0.2, 1);
   --glass-blur: 1rem;
   --glass-saturation: 125%;
   --layer-logo: 1;
@@ -191,9 +189,6 @@ body {
   font-size: var(--navigation-fitted-font-size, 62cqh);
   font-weight: var(--nav-font-weight);
   letter-spacing: 0.035em;
-  text-shadow: -0.055em 0.055em 0 rgb(255 255 255 / 0%);
-  transition: font-weight var(--nav-label-transition-duration) var(--nav-label-transition-easing),
-    text-shadow var(--nav-label-transition-duration) var(--nav-label-transition-easing);
 }
 
 .site-navigation button[data-page="work"] {
@@ -218,7 +213,6 @@ body {
 
 .site-navigation button:is(.is-preview, :hover, :focus-visible) .navigation-button-label {
   font-weight: var(--nav-font-weight-hover);
-  text-shadow: -0.055em 0.055em 0 rgb(255 255 255);
 }
 
 .site-navigation button:is(.is-preview, :hover, :focus-visible) {
