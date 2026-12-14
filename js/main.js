@@ -5,10 +5,20 @@
   const CONFIG = Object.freeze({
     clickMovementThreshold: 4,
     collisionOverlapAllowance: 2,
+    collisionRestitution: 0.9,
+    collisionSeparationSpeedScale: 0.16,
+    gestureVelocityWindow: 120,
     initialPlacementAttempts: 24,
     lineScrollDistance: 16,
     lineScrollMode: 1,
     maximumFrameDelta: 0.05,
+    matterMaximumSpeedScale: 3,
+    matterMinimumSpeedScale: 0.72,
+    matterRestitution: 1,
+    matterStepMilliseconds: 1000 / 60,
+    matterWallEscapeDistance: 4,
+    matterWallMinimumNormal: 0.3,
+    matterWallThickness: 120,
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
@@ -26,6 +36,7 @@
     navigationSmoothing: 18,
     navigationTiltRange: 24,
     navigationTiltSmoothing: 0.18,
+    navigationPreviewDuration: 320,
     pageScrollMode: 2,
     alexSpeed: 120,
     cornerHoldProgress: 0.78,
@@ -68,6 +79,8 @@
     moving: "is-moving",
     preview: "is-preview",
     expanded: "is-expanded",
+    closing: "is-closing",
+    resizeReset: "is-resize-reset",
     visible: "is-visible",
   };
   const ZOOM_SHORTCUT_KEYS = Object.freeze(["+", "=", "-", "_", "0"]);
@@ -100,13 +113,11 @@
     dragOffsetY: 0,
     dragPointerId: null,
     dragPointerType: "",
+    dragSamples: [],
     dragStartX: 0,
     dragStartY: 0,
     dragVelocityX: 0,
     dragVelocityY: 0,
-    dragVelocityTimestamp: 0,
-    dragVelocityXPosition: 0,
-    dragVelocityYPosition: 0,
     draggedLogo: null,
     expansionAnimation: null,
     expandedButton: null,
@@ -115,6 +126,9 @@
     isGlassOpening: false,
     lastTimestamp: 0,
     logoFadeStarted: false,
+    matterAccumulator: 0,
+    matterBodies: new Map(),
+    matterEngine: null,
     navigationFrame: null,
     navigationMovement: 0,
     navigationMomentumFrame: null,
@@ -134,12 +148,17 @@
     navigationTiltX: 0,
     navigationTiltY: 0,
     navigationOrientationPermission: "unknown",
+    navigationExpandedButton: null,
+    navigationPreviewCloseTimer: null,
+    navigationCompactLayout: null,
     needsMeasure: true,
     previewButton: null,
   };
   const logos = logoElements.map((element) => ({
     element,
     height: 0,
+    headingX: 1,
+    headingY: 0,
     maximumX: 0,
     maximumY: 0,
     speed: 0,
@@ -971,17 +990,77 @@
     window.addEventListener("deviceorientation", handleNavigationOrientation, { passive: true });
   }
 
-  // Restores the rectangular button face after a prior tilted interaction.
+  // Applies one stable asymmetric four-sided face without cursor-driven leaning.
   function resetNavigationPolygon(button) {
     const polygon = button.querySelector(".navigation-button-preview");
 
-    polygon?.setAttribute("points", "0,0 100,0 100,100 0,100");
+    polygon?.setAttribute("points", "0.8,1.4 99.1,0.6 98.4,98.2 1.5,99.6");
     button.style.removeProperty("--navigation-label-transform");
   }
 
-  // Reveals one navigation button's color, without changing its rectangular face.
+  // Finds the directional preview bounds that cover the original button formation.
+  function getNavigationPreviewLayout(button) {
+    const buttonBounds = button.getBoundingClientRect();
+    const navigationBounds = siteNavigation?.getBoundingClientRect();
+    const orderedByY = [...navigationButtons].sort(
+      (first, second) => first.getBoundingClientRect().top - second.getBoundingClientRect().top,
+    );
+    const isVertical = orderedByY.length > 1
+      && Math.abs(orderedByY[1].getBoundingClientRect().top - orderedByY[0].getBoundingClientRect().top) > 1;
+    const orderedButtons = isVertical ? orderedByY : [...navigationButtons].sort(
+      (first, second) => first.getBoundingClientRect().left - second.getBoundingClientRect().left,
+    );
+    const buttonIndex = orderedButtons.indexOf(button);
+    const coverOverlap = isVertical ? 8 : 24;
+    const topCoverOverlap = isVertical
+      ? (buttonIndex > 0 ? coverOverlap : 0)
+      : coverOverlap / 2;
+    const bottomCoverOverlap = isVertical ? coverOverlap : coverOverlap / 2;
+    const targetLeft = navigationBounds?.left ?? buttonBounds.left;
+    const targetRight = navigationBounds?.right ?? buttonBounds.right;
+    const formationTop = navigationBounds?.top ?? buttonBounds.top;
+    const formationBottom = navigationBounds?.bottom ?? buttonBounds.bottom;
+    const targetTop = isVertical
+      ? formationTop
+      : formationTop - (buttonBounds.height / 2);
+    const targetBottom = isVertical
+      ? formationBottom
+      : formationBottom + (buttonBounds.height / 2);
+    const compact = {
+      left: 0,
+      top: 0,
+      width: buttonBounds.width,
+      height: buttonBounds.height,
+    };
+    const expanded = {
+      left: (targetLeft - buttonBounds.left)
+        - (isVertical || buttonIndex > 0 ? coverOverlap : 0),
+      top: (targetTop - buttonBounds.top) - topCoverOverlap,
+      width: (targetRight - targetLeft)
+        + (isVertical ? coverOverlap * 2 : (buttonIndex > 0 ? coverOverlap : 0))
+        + (!isVertical && buttonIndex < navigationButtons.length - 1 ? coverOverlap : 0),
+      height: (targetBottom - targetTop) + topCoverOverlap + bottomCoverOverlap,
+    };
+
+    return {
+      buttonBounds,
+      compact,
+      expanded,
+    };
+  }
+
+  // Assigns the selected button's local footprint while preserving its glass surface.
+  function setNavigationPreviewPlane(button, layout, titleTop) {
+    button.style.setProperty("--navigation-preview-left", layout.left + "px");
+    button.style.setProperty("--navigation-preview-top", layout.top + "px");
+    button.style.setProperty("--navigation-preview-width", layout.width + "px");
+    button.style.setProperty("--navigation-preview-height", layout.height + "px");
+    button.style.setProperty("--navigation-preview-title-top", titleTop);
+  }
+
+  // Reveals one navigation button without interrupting the moving marks.
   function setNavigationPreview(button) {
-    if (!button) {
+    if (!button || (state.navigationExpandedButton && state.navigationExpandedButton !== button)) {
       return;
     }
     resetNavigationPolygon(button);
@@ -990,11 +1069,96 @@
       navigationButton.classList.toggle(CLASSES.preview, navigationButton === button);
     });
     window.requestAnimationFrame(fitNavigationLabels);
-    stop();
+  }
+
+  // Opens a preview by growing the static hover polygon toward the original button formation.
+  function expandNavigationPreview(button) {
+    if (!button || state.navigationExpandedButton || button.classList.contains(CLASSES.closing)) {
+      return;
+    }
+    setNavigationPreview(button);
+    const layout = getNavigationPreviewLayout(button);
+
+    setNavigationPreviewPlane(button, layout.compact, (layout.buttonBounds.height / 2) + "px");
+    button.classList.add(CLASSES.expanded);
+    state.navigationExpandedButton = button;
+    state.navigationCompactLayout = layout.compact;
+
+    window.requestAnimationFrame(() => {
+      if (state.navigationExpandedButton !== button || !button.classList.contains(CLASSES.expanded)) {
+        return;
+      }
+      setNavigationPreviewPlane(
+        button,
+        layout.expanded,
+        (layout.buttonBounds.height / 2) + "px",
+      );
+    });
+  }
+
+  // Contracts the preview through the same footprint it used while opening.
+  function closeNavigationPreview(button) {
+    if (state.navigationExpandedButton !== button) {
+      return;
+    }
+    window.clearTimeout(state.navigationPreviewCloseTimer);
+    const compactLayout = state.navigationCompactLayout;
+
+    button.classList.add(CLASSES.closing);
+    button.classList.remove(CLASSES.expanded, CLASSES.preview);
+    button.blur();
+    window.requestAnimationFrame(() => {
+      if (state.navigationExpandedButton === button
+        && button.classList.contains(CLASSES.closing) && compactLayout) {
+        setNavigationPreviewPlane(button, compactLayout, (compactLayout.height / 2) + "px");
+      }
+    });
+    state.navigationPreviewCloseTimer = window.setTimeout(() => {
+      button.classList.remove(CLASSES.closing, CLASSES.preview);
+      button.style.removeProperty("--navigation-preview-left");
+      button.style.removeProperty("--navigation-preview-top");
+      button.style.removeProperty("--navigation-preview-width");
+      button.style.removeProperty("--navigation-preview-height");
+      button.style.removeProperty("--navigation-preview-title-top");
+      state.navigationExpandedButton = null;
+      state.previewButton = null;
+      state.navigationCompactLayout = null;
+      resetNavigationPolygon(button);
+    }, CONFIG.navigationPreviewDuration + 34);
+  }
+
+  // Clears an open preview synchronously when a new viewport layout is about to be measured.
+  function resetNavigationPreviewImmediately() {
+    const button = state.navigationExpandedButton;
+
+    if (!button) {
+      return;
+    }
+    window.clearTimeout(state.navigationPreviewCloseTimer);
+    button.classList.add(CLASSES.resizeReset);
+    button.classList.remove(CLASSES.closing, CLASSES.expanded, CLASSES.preview);
+    button.style.removeProperty("--navigation-preview-left");
+    button.style.removeProperty("--navigation-preview-top");
+    button.style.removeProperty("--navigation-preview-width");
+    button.style.removeProperty("--navigation-preview-height");
+    button.style.removeProperty("--navigation-preview-title-top");
+    button.blur();
+    state.navigationExpandedButton = null;
+    state.previewButton = null;
+    state.navigationCompactLayout = null;
+    state.navigationPreviewCloseTimer = null;
+    resetNavigationPolygon(button);
+    clearNavigationPreview();
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => button.classList.remove(CLASSES.resizeReset));
+    });
   }
 
   // Restores the quiet navigation state after a pointer or focus leaves it.
   function clearNavigationPreview() {
+    if (state.navigationExpandedButton) {
+      return;
+    }
     stopNavigationTilt();
     state.previewButton = null;
     navigationButtons.forEach((navigationButton) => {
@@ -1002,7 +1166,6 @@
       resetNavigationPolygon(navigationButton);
     });
     window.requestAnimationFrame(fitNavigationLabels);
-    start();
   }
 
   // Previews a button for mouse, pen, and keyboard visitors.
@@ -1017,6 +1180,19 @@
     if (event.pointerType !== "touch") {
       clearNavigationPreview();
     }
+  }
+
+  // Opens a preview on the button face and contracts it from its dedicated arrow.
+  function handleNavigationClick(event) {
+    const button = event.currentTarget;
+    const target = event.target instanceof Element ? event.target : null;
+
+    if (target?.closest(".navigation-button-back")) {
+      event.preventDefault();
+      closeNavigationPreview(button);
+      return;
+    }
+    expandNavigationPreview(button);
   }
 
   // Keeps the preview available while navigating the controls by keyboard.
@@ -1326,6 +1502,246 @@
     renderLogos();
   }
 
+  // Uses a fixed-step rigid-body world for the autonomous name-mark motion.
+  function setupMatterPhysics(inset, viewport) {
+    const Matter = window.Matter;
+
+    if (!Matter) {
+      return;
+    }
+    const { Bodies, Body, Engine, World } = Matter;
+    const engine = Engine.create({
+      enableSleeping: false,
+      gravity: { x: 0, y: 0, scale: 0 },
+      positionIterations: 8,
+      velocityIterations: 6,
+      constraintIterations: 2,
+    });
+    const thickness = CONFIG.matterWallThickness;
+    const wallOptions = {
+      friction: 0,
+      frictionStatic: 0,
+      isStatic: true,
+      restitution: CONFIG.matterRestitution,
+    };
+    const walls = [
+      Bodies.rectangle(viewport.width / 2, inset - (thickness / 2), viewport.width + (thickness * 2), thickness, wallOptions),
+      Bodies.rectangle(viewport.width / 2, viewport.height - inset + (thickness / 2), viewport.width + (thickness * 2), thickness, wallOptions),
+      Bodies.rectangle(inset - (thickness / 2), viewport.height / 2, thickness, viewport.height + (thickness * 2), wallOptions),
+      Bodies.rectangle(viewport.width - inset + (thickness / 2), viewport.height / 2, thickness, viewport.height + (thickness * 2), wallOptions),
+    ];
+
+    state.matterBodies = new Map();
+    logos.forEach((logo) => {
+      const body = Bodies.rectangle(
+        logo.x + (logo.width / 2),
+        logo.y + (logo.height / 2),
+        logo.width,
+        logo.height,
+        {
+          chamfer: { radius: Math.min(logo.width, logo.height) * 0.18 },
+          friction: 0.02,
+          frictionAir: 0,
+          frictionStatic: 0,
+          inertia: Infinity,
+          restitution: CONFIG.matterRestitution,
+          slop: 0.01,
+        },
+      );
+      Body.setMass(body, 1);
+      Body.setVelocity(body, {
+        x: logo.velocityX / 60,
+        y: logo.velocityY / 60,
+      });
+      const initialSpeed = Math.hypot(logo.velocityX, logo.velocityY) || 1;
+
+      logo.headingX = logo.velocityX / initialSpeed;
+      logo.headingY = logo.velocityY / initialSpeed;
+      state.matterBodies.set(logo, body);
+    });
+    World.add(engine.world, [...walls, ...state.matterBodies.values()]);
+    state.matterAccumulator = 0;
+    state.matterEngine = engine;
+  }
+
+  // Limits extreme throws and restores the minimum cruise speed before a logo can visibly stall.
+  function stabilizeMatterVelocity(logo, body, elapsed) {
+    const Matter = window.Matter;
+    const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
+    const cruiseSpeed = logo.speed / 60;
+    const minimumSpeed = cruiseSpeed * CONFIG.matterMinimumSpeedScale;
+    const maximumSpeed = cruiseSpeed * CONFIG.matterMaximumSpeedScale;
+
+    if (currentSpeed <= 0.0001) {
+      Matter.Body.setVelocity(body, {
+        x: logo.headingX * minimumSpeed,
+        y: logo.headingY * minimumSpeed,
+      });
+      logo.velocityX = logo.headingX * minimumSpeed * 60;
+      logo.velocityY = logo.headingY * minimumSpeed * 60;
+      return;
+    }
+
+    logo.velocityX = body.velocity.x * 60;
+    logo.velocityY = body.velocity.y * 60;
+    logo.headingX = body.velocity.x / currentSpeed;
+    logo.headingY = body.velocity.y / currentSpeed;
+    if (logo.throwDuration > 0) {
+      settleLogoMomentum(logo, elapsed);
+    }
+    let targetSpeed = currentSpeed;
+
+    if (logo.throwDuration > 0) {
+      targetSpeed = clamp(Math.hypot(logo.velocityX, logo.velocityY) / 60, minimumSpeed, maximumSpeed);
+    } else if (currentSpeed > maximumSpeed) {
+      targetSpeed = maximumSpeed;
+    } else if (currentSpeed < minimumSpeed) {
+      targetSpeed = minimumSpeed;
+    } else {
+      return;
+    }
+
+    Matter.Body.setVelocity(body, {
+      x: (body.velocity.x / currentSpeed) * targetSpeed,
+      y: (body.velocity.y / currentSpeed) * targetSpeed,
+    });
+  }
+
+  // Applies a bounded release velocity to a Matter body while keeping its travel direction.
+  function setMatterReleaseVelocity(logo, body) {
+    const currentSpeed = Math.hypot(logo.velocityX, logo.velocityY);
+    const cruiseSpeed = logo.speed / 60;
+    const minimumSpeed = cruiseSpeed * CONFIG.matterMinimumSpeedScale;
+    const maximumSpeed = cruiseSpeed * CONFIG.matterMaximumSpeedScale;
+    const targetSpeed = clamp(currentSpeed / 60, minimumSpeed, maximumSpeed);
+
+    if (currentSpeed <= 0.0001) {
+      logo.velocityX = logo.headingX * minimumSpeed * 60;
+      logo.velocityY = logo.headingY * minimumSpeed * 60;
+      window.Matter.Body.setVelocity(body, {
+        x: logo.headingX * minimumSpeed,
+        y: logo.headingY * minimumSpeed,
+      });
+      return;
+    }
+    window.Matter.Body.setVelocity(body, {
+      x: (logo.velocityX / currentSpeed) * targetSpeed,
+      y: (logo.velocityY / currentSpeed) * targetSpeed,
+    });
+  }
+
+  // Guarantees that a post-collision body leaves walls or another mark instead of remaining at rest.
+  function ensureMatterMotion(logo, body, inset, viewport) {
+    const minimumSpeed = (logo.speed / 60) * CONFIG.matterMinimumSpeedScale;
+    const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
+
+    if (currentSpeed >= minimumSpeed) {
+      logo.headingX = body.velocity.x / currentSpeed;
+      logo.headingY = body.velocity.y / currentSpeed;
+      return;
+    }
+    let headingX = logo.headingX;
+    let headingY = logo.headingY;
+    const wallEscapeDistance = CONFIG.matterWallEscapeDistance;
+    const wallMinimumNormal = CONFIG.matterWallMinimumNormal;
+    const otherLogo = logos.find((candidate) => {
+      const otherBody = state.matterBodies.get(candidate);
+
+      return candidate !== logo && otherBody
+        && body.bounds.min.x < otherBody.bounds.max.x
+        && body.bounds.max.x > otherBody.bounds.min.x
+        && body.bounds.min.y < otherBody.bounds.max.y
+        && body.bounds.max.y > otherBody.bounds.min.y;
+    });
+    const otherBody = otherLogo ? state.matterBodies.get(otherLogo) : null;
+
+    if (otherBody) {
+      const awayX = body.position.x - otherBody.position.x;
+      const awayY = body.position.y - otherBody.position.y;
+      const awayLength = Math.hypot(awayX, awayY);
+
+      if (awayLength > 0.0001) {
+        headingX = awayX / awayLength;
+        headingY = awayY / awayLength;
+      }
+    }
+    if (body.bounds.min.x <= inset + wallEscapeDistance) {
+      headingX = Math.max(Math.abs(headingX), wallMinimumNormal);
+    } else if (body.bounds.max.x >= viewport.width - inset - wallEscapeDistance) {
+      headingX = -Math.max(Math.abs(headingX), wallMinimumNormal);
+    }
+    if (body.bounds.min.y <= inset + wallEscapeDistance) {
+      headingY = Math.max(Math.abs(headingY), wallMinimumNormal);
+    } else if (body.bounds.max.y >= viewport.height - inset - wallEscapeDistance) {
+      headingY = -Math.max(Math.abs(headingY), wallMinimumNormal);
+    }
+    const headingLength = Math.hypot(headingX, headingY) || 1;
+
+    headingX /= headingLength;
+    headingY /= headingLength;
+    logo.headingX = headingX;
+    logo.headingY = headingY;
+    window.Matter.Body.setPosition(body, {
+      x: clamp(
+        body.position.x,
+        inset + (logo.width / 2) + wallEscapeDistance,
+        viewport.width - inset - (logo.width / 2) - wallEscapeDistance,
+      ),
+      y: clamp(
+        body.position.y,
+        inset + (logo.height / 2) + wallEscapeDistance,
+        viewport.height - inset - (logo.height / 2) - wallEscapeDistance,
+      ),
+    });
+    window.Matter.Body.setVelocity(body, {
+      x: headingX * minimumSpeed,
+      y: headingY * minimumSpeed,
+    });
+  }
+
+  // Steps the physics world at a stable rate and copies body motion back to the DOM marks.
+  function advanceMatterPhysics(elapsed) {
+    const Matter = window.Matter;
+
+    if (!Matter || !state.matterEngine) {
+      return false;
+    }
+    const inset = getInset();
+    const viewport = getViewport();
+
+    state.matterAccumulator += elapsed * 1000;
+    while (state.matterAccumulator >= CONFIG.matterStepMilliseconds) {
+      logos.forEach((logo) => {
+        const body = state.matterBodies.get(logo);
+
+        if (body && logo !== state.draggedLogo) {
+          stabilizeMatterVelocity(logo, body, CONFIG.matterStepMilliseconds / 1000);
+        }
+      });
+      Matter.Engine.update(state.matterEngine, CONFIG.matterStepMilliseconds);
+      logos.forEach((logo) => {
+        const body = state.matterBodies.get(logo);
+
+        if (body && logo !== state.draggedLogo) {
+          ensureMatterMotion(logo, body, inset, viewport);
+        }
+      });
+      state.matterAccumulator -= CONFIG.matterStepMilliseconds;
+    }
+    logos.forEach((logo) => {
+      const body = state.matterBodies.get(logo);
+
+      if (!body || logo === state.draggedLogo) {
+        return;
+      }
+      logo.x = body.position.x - (logo.width / 2);
+      logo.y = body.position.y - (logo.height / 2);
+      logo.velocityX = body.velocity.x * 60;
+      logo.velocityY = body.velocity.y * 60;
+    });
+    return true;
+  }
+
   // Moves one coordinate and reflects it from its permitted edges.
   function advanceAxis(position, velocity, distance, minimum, maximum) {
     if (minimum === maximum) {
@@ -1431,7 +1847,19 @@
     dragged.velocityY = (-directionY / magnitude) * dragged.speed;
   }
 
-  // Separates two colliding logos and redirects their collision axes outward.
+  // Lets an impact's resulting velocity persist briefly before it returns to ordinary cruise speed.
+  function preserveCollisionMomentum(logo) {
+    const speed = Math.hypot(logo.velocityX, logo.velocityY);
+
+    if (speed <= 0.0001) {
+      return;
+    }
+    logo.throwDuration = CONFIG.impactRecoveryDuration;
+    logo.throwRecoveryDuration = CONFIG.impactRecoveryDuration;
+    logo.throwSpeed = clamp(speed, CONFIG.minimumMomentumSpeed, CONFIG.throwMaximumSpeed);
+  }
+
+  // Separates two logos and applies an equal-mass elastic impulse along their contact side.
   function resolveCollision(first, second, inset) {
     if (!overlaps(first, second)) {
       return;
@@ -1467,43 +1895,51 @@
       return;
     }
 
-    if (overlapX < overlapY) {
-      const separation = (overlapX - CONFIG.collisionOverlapAllowance) / 2;
-      const firstIsLeft = firstCenterX < secondCenterX
-        || (firstCenterX === secondCenterX && first.velocityX <= second.velocityX);
+    const horizontalContact = overlapX < overlapY;
+    const normalX = horizontalContact
+      ? (firstCenterX <= secondCenterX ? 1 : -1)
+      : 0;
+    const normalY = horizontalContact
+      ? 0
+      : (firstCenterY <= secondCenterY ? 1 : -1);
+    const separation = ((horizontalContact ? overlapX : overlapY) / 2) + 0.1;
 
-      first.x = clamp(
-        first.x + (firstIsLeft ? -separation : separation),
-        inset,
-        first.maximumX,
-      );
-      second.x = clamp(
-        second.x + (firstIsLeft ? separation : -separation),
-        inset,
-        second.maximumX,
-      );
-      first.velocityX = firstIsLeft ? -Math.abs(first.velocityX) : Math.abs(first.velocityX);
-      second.velocityX = firstIsLeft ? Math.abs(second.velocityX) : -Math.abs(second.velocityX);
-      transferThrowMomentum(first, second);
-      return;
+    first.x = clamp(first.x - (normalX * separation), inset, first.maximumX);
+    first.y = clamp(first.y - (normalY * separation), inset, first.maximumY);
+    second.x = clamp(second.x + (normalX * separation), inset, second.maximumX);
+    second.y = clamp(second.y + (normalY * separation), inset, second.maximumY);
+
+    const relativeX = first.velocityX - second.velocityX;
+    const relativeY = first.velocityY - second.velocityY;
+    const incomingSpeed = (relativeX * normalX) + (relativeY * normalY);
+    let collisionImpulse = 0;
+
+    if (incomingSpeed > 0) {
+      collisionImpulse = ((1 + CONFIG.collisionRestitution) * incomingSpeed) / 2;
+
+      first.velocityX -= collisionImpulse * normalX;
+      first.velocityY -= collisionImpulse * normalY;
+      second.velocityX += collisionImpulse * normalX;
+      second.velocityY += collisionImpulse * normalY;
     }
-    const separation = (overlapY - CONFIG.collisionOverlapAllowance) / 2;
-    const firstIsAbove = firstCenterY < secondCenterY
-      || (firstCenterY === secondCenterY && first.velocityY <= second.velocityY);
+    const outgoingSpeed = ((second.velocityX - first.velocityX) * normalX)
+      + ((second.velocityY - first.velocityY) * normalY);
+    const minimumOutgoingSpeed = Math.min(first.speed, second.speed)
+      * CONFIG.collisionSeparationSpeedScale;
 
-    first.y = clamp(
-      first.y + (firstIsAbove ? -separation : separation),
-      inset,
-      first.maximumY,
-    );
-    second.y = clamp(
-      second.y + (firstIsAbove ? separation : -separation),
-      inset,
-      second.maximumY,
-    );
-    first.velocityY = firstIsAbove ? -Math.abs(first.velocityY) : Math.abs(first.velocityY);
-    second.velocityY = firstIsAbove ? Math.abs(second.velocityY) : -Math.abs(second.velocityY);
-    transferThrowMomentum(first, second);
+    if (outgoingSpeed < minimumOutgoingSpeed) {
+      const separationImpulse = (minimumOutgoingSpeed - outgoingSpeed) / 2;
+
+      first.velocityX -= separationImpulse * normalX;
+      first.velocityY -= separationImpulse * normalY;
+      second.velocityX += separationImpulse * normalX;
+      second.velocityY += separationImpulse * normalY;
+      collisionImpulse += separationImpulse;
+    }
+    if (collisionImpulse > 0) {
+      preserveCollisionMomentum(first);
+      preserveCollisionMomentum(second);
+    }
   }
 
   // Resolves every unique pair of logo collisions.
@@ -1511,6 +1947,104 @@
     logos.forEach((first, index) => {
       logos.slice(index + 1).forEach((second) => resolveCollision(first, second, inset));
     });
+  }
+
+  // Restores a logo's steady cruising speed after an ordinary collision.
+  function maintainLogoCruise(logo) {
+    const currentSpeed = Math.hypot(logo.velocityX, logo.velocityY);
+    const minimumSpeed = logo.speed * CONFIG.minimumSpeedScale;
+
+    if (currentSpeed <= 0.0001) {
+      const velocity = getRandomVelocity(logo.speed);
+
+      logo.velocityX = velocity.velocityX;
+      logo.velocityY = velocity.velocityY;
+      return;
+    }
+    if (currentSpeed < minimumSpeed) {
+      logo.velocityX = (logo.velocityX / currentSpeed) * minimumSpeed;
+      logo.velocityY = (logo.velocityY / currentSpeed) * minimumSpeed;
+      return;
+    }
+    if (logo.throwDuration > 0) {
+      return;
+    }
+    logo.velocityX = (logo.velocityX / currentSpeed) * logo.speed;
+    logo.velocityY = (logo.velocityY / currentSpeed) * logo.speed;
+  }
+
+  // Records pointer positions for a native-style fling velocity estimate.
+  function recordDragSample(event) {
+    const previous = state.dragSamples[state.dragSamples.length - 1];
+
+    if (previous && previous.x === event.clientX && previous.y === event.clientY) {
+      return;
+    }
+    state.dragSamples.push({
+      x: event.clientX,
+      y: event.clientY,
+      timestamp: event.timeStamp,
+    });
+  }
+
+  // Estimates release velocity from a short, recency-weighted movement window.
+  function updateDragGestureVelocity() {
+    const latest = state.dragSamples[state.dragSamples.length - 1];
+
+    if (!latest) {
+      return;
+    }
+    const windowStart = latest.timestamp - CONFIG.gestureVelocityWindow;
+    let boundaryIndex = -1;
+
+    for (let index = state.dragSamples.length - 1; index >= 0; index -= 1) {
+      if (state.dragSamples[index].timestamp <= windowStart) {
+        boundaryIndex = index;
+        break;
+      }
+    }
+    const samples = state.dragSamples.filter((sample) => sample.timestamp >= windowStart);
+
+    if (boundaryIndex >= 0 && state.dragSamples[boundaryIndex] !== samples[0]) {
+      samples.unshift({
+        ...state.dragSamples[boundaryIndex],
+        timestamp: windowStart,
+      });
+    }
+    if (samples.length < 2) {
+      return;
+    }
+    const regression = samples.reduce((totals, sample) => {
+      const time = (sample.timestamp - latest.timestamp) / 1000;
+      const recency = 1 + (((sample.timestamp - windowStart)
+        / CONFIG.gestureVelocityWindow) * 2);
+
+      totals.weight += recency;
+      totals.time += recency * time;
+      totals.timeSquared += recency * time * time;
+      totals.x += recency * sample.x;
+      totals.y += recency * sample.y;
+      totals.timeX += recency * time * sample.x;
+      totals.timeY += recency * time * sample.y;
+      return totals;
+    }, {
+      weight: 0,
+      time: 0,
+      timeSquared: 0,
+      x: 0,
+      y: 0,
+      timeX: 0,
+      timeY: 0,
+    });
+    const divisor = (regression.weight * regression.timeSquared)
+      - (regression.time * regression.time);
+
+    if (divisor > 0.00001) {
+      state.dragVelocityX = ((regression.weight * regression.timeX)
+        - (regression.time * regression.x)) / divisor;
+      state.dragVelocityY = ((regression.weight * regression.timeY)
+        - (regression.time * regression.y)) / divisor;
+    }
   }
 
   // Releases direct pointer control and returns a logo to autonomous motion.
@@ -1549,9 +2083,8 @@
     state.dragStartY = event.clientY;
     state.dragVelocityX = 0;
     state.dragVelocityY = 0;
-    state.dragVelocityTimestamp = event.timeStamp;
-    state.dragVelocityXPosition = event.clientX;
-    state.dragVelocityYPosition = event.clientY;
+    state.dragSamples = [];
+    recordDragSample(event);
     logo.element.classList.add(CLASSES.dragging);
     logo.element.setPointerCapture?.(event.pointerId);
   }
@@ -1574,17 +2107,8 @@
     event.preventDefault();
     state.dragMovementX = movementX;
     state.dragMovementY = movementY;
-    const elapsed = (event.timeStamp - state.dragVelocityTimestamp) / 1000;
-    const finalDistanceX = event.clientX - state.dragVelocityXPosition;
-    const finalDistanceY = event.clientY - state.dragVelocityYPosition;
-
-    if (elapsed > 0 && (finalDistanceX !== 0 || finalDistanceY !== 0)) {
-      state.dragVelocityX = finalDistanceX / elapsed;
-      state.dragVelocityY = finalDistanceY / elapsed;
-      state.dragVelocityTimestamp = event.timeStamp;
-      state.dragVelocityXPosition = event.clientX;
-      state.dragVelocityYPosition = event.clientY;
-    }
+    recordDragSample(event);
+    updateDragGestureVelocity();
     if (Math.hypot(event.clientX - state.dragStartX, event.clientY - state.dragStartY)
       > CONFIG.clickMovementThreshold) {
       state.dragHasMoved = true;
@@ -1607,14 +2131,8 @@
     if (state.draggedLogo !== logo || state.dragPointerId !== event.pointerId) {
       return;
     }
-    const elapsed = (event.timeStamp - state.dragVelocityTimestamp) / 1000;
-    const finalDistanceX = event.clientX - state.dragVelocityXPosition;
-    const finalDistanceY = event.clientY - state.dragVelocityYPosition;
-
-    if (elapsed > 0 && (finalDistanceX !== 0 || finalDistanceY !== 0)) {
-      state.dragVelocityX = finalDistanceX / elapsed;
-      state.dragVelocityY = finalDistanceY / elapsed;
-    }
+    recordDragSample(event);
+    updateDragGestureVelocity();
     if (Math.hypot(event.clientX - state.dragStartX, event.clientY - state.dragStartY)
       > CONFIG.clickMovementThreshold) {
       state.dragHasMoved = true;
@@ -1632,6 +2150,7 @@
     } else {
       throwLogo(logo, state.dragPointerType === "touch");
     }
+    state.dragSamples = [];
   }
 
   // Applies a capped swipe velocity that gradually returns to the logo's base speed.
@@ -1667,6 +2186,7 @@
   function handleLogoPointerCancel(event, logo) {
     if (state.draggedLogo === logo && state.dragPointerId === event.pointerId) {
       releaseLogoDrag(logo);
+      state.dragSamples = [];
     }
   }
 
@@ -1686,6 +2206,11 @@
       }
     });
     resolveCollisions(inset);
+    logos.forEach((logo) => {
+      if (logo !== state.draggedLogo) {
+        maintainLogoCruise(logo);
+      }
+    });
     state.lastTimestamp = timestamp;
     renderLogos();
     state.frame = window.requestAnimationFrame(animate);
@@ -1724,6 +2249,12 @@
     }
   }
 
+  // Resets an open preview before a new viewport layout is measured.
+  function handleViewportResize() {
+    resetNavigationPreviewImmediately();
+    scheduleMeasure();
+  }
+
   // Pauses background animation work when the page is hidden.
   function handleVisibilityChange() {
     if (document.hidden) {
@@ -1744,19 +2275,20 @@
 
   // Wires layout, image, visibility, and motion-preference events.
   function wireEvents() {
-    window.addEventListener("resize", scheduleMeasure, { passive: true });
+    window.addEventListener("resize", handleViewportResize, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
     document.addEventListener("pointerdown", handleDocumentPointerDown);
     document.addEventListener("gesturestart", preventZoomGesture, { passive: false });
     document.addEventListener("gesturechange", preventZoomGesture, { passive: false });
     if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", scheduleMeasure, { passive: true });
+      window.visualViewport.addEventListener("resize", handleViewportResize, { passive: true });
       window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
     }
     navigationButtons.forEach((button) => {
       button.addEventListener("pointerenter", handleNavigationPointerEnter);
       button.addEventListener("pointerleave", handleNavigationPointerLeave);
+      button.addEventListener("click", handleNavigationClick);
       button.addEventListener("focusin", handleNavigationFocusIn);
       button.addEventListener("focusout", handleNavigationFocusOut);
     });

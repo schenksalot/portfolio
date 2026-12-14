@@ -20,6 +20,8 @@
   --nav-button-outline-width-hover: 3px;
   --nav-button-shape-duration: 0ms;
   --nav-button-shape-easing: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --nav-preview-duration: 320ms;
+  --nav-preview-easing: cubic-bezier(0.22, 0.8, 0.2, 1);
   --nav-font-weight: 600;
   --nav-font-weight-hover: 800;
   --glass-blur: 1rem;
@@ -142,12 +144,18 @@ body {
   position: absolute;
   top: var(--zero);
   left: var(--zero);
-  z-index: var(--zero);
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  shape-rendering: geometricPrecision;
+  transition:
+    left var(--nav-preview-duration) var(--nav-preview-easing),
+    top var(--nav-preview-duration) var(--nav-preview-easing),
+    width var(--nav-preview-duration) var(--nav-preview-easing),
+    height var(--nav-preview-duration) var(--nav-preview-easing);
 }
 
 .navigation-button-base,
@@ -167,19 +175,26 @@ body {
 
 .navigation-button-preview {
   fill: var(--navigation-button-color);
+  fill-opacity: 1;
   opacity: var(--zero);
 }
 
 .navigation-button-label-plane {
   position: absolute;
   inset: var(--zero);
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   pointer-events: none;
   transform: var(--navigation-label-transform, none);
   transform-origin: top left;
   transform-style: preserve-3d;
+}
+
+/* A viewport resize restores preview geometry in a single painted frame. */
+.navigation-button.is-resize-reset,
+.navigation-button.is-resize-reset * {
+  transition: none !important;
 }
 
 .navigation-button-label {
@@ -189,6 +204,10 @@ body {
   font-size: var(--navigation-fitted-font-size, 62cqh);
   font-weight: var(--nav-font-weight);
   letter-spacing: 0.035em;
+}
+
+.navigation-button-back {
+  display: none;
 }
 
 .navigation-button[data-page="work"] {
@@ -203,23 +222,83 @@ body {
   --navigation-button-color: rgb(0 132 255);
 }
 
-.navigation-button:is(.is-preview, :focus-visible) .navigation-button-base {
+.navigation-button:is(.is-preview, .is-expanded, .is-closing, :focus-visible) .navigation-button-base {
   opacity: var(--zero);
 }
 
-.navigation-button:is(.is-preview, :focus-visible) .navigation-button-preview {
+.navigation-button:is(.is-preview, .is-expanded, .is-closing, :focus-visible) .navigation-button-preview {
   opacity: 1;
 }
 
-.navigation-button:is(.is-preview, :focus-visible) .navigation-button-label {
+.navigation-button:is(.is-preview, .is-expanded, .is-closing, :focus-visible) .navigation-button-label {
   font-weight: var(--nav-font-weight-hover);
 }
 
-.navigation-button:is(.is-preview, :focus-visible) {
+.navigation-button:is(.is-preview, .is-expanded, .is-closing, :focus-visible) {
   --nav-button-outline-width: var(--nav-button-outline-width-hover);
   font-weight: var(--nav-font-weight-hover);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.navigation-button:is(.is-expanded, .is-closing) {
+  z-index: 4;
+}
+
+.navigation-button:is(.is-expanded, .is-closing) .navigation-button-shape {
+  left: var(--navigation-preview-left);
+  top: var(--navigation-preview-top);
+  width: var(--navigation-preview-width);
+  height: var(--navigation-preview-height);
+}
+
+.navigation-button.is-expanded .navigation-button-label-plane,
+.navigation-button.is-closing .navigation-button-label-plane {
+  inset: auto;
+  left: var(--navigation-preview-left);
+  top: var(--navigation-preview-top);
+  width: var(--navigation-preview-width);
+  height: var(--navigation-preview-height);
+  pointer-events: auto;
+  transition:
+    left var(--nav-preview-duration) var(--nav-preview-easing),
+    top var(--nav-preview-duration) var(--nav-preview-easing),
+    width var(--nav-preview-duration) var(--nav-preview-easing),
+    height var(--nav-preview-duration) var(--nav-preview-easing);
+}
+
+.navigation-button.is-expanded .navigation-button-label,
+.navigation-button.is-closing .navigation-button-label {
+  position: absolute;
+  top: var(--navigation-preview-title-top, 50%);
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.navigation-button.is-expanded .navigation-button-back,
+.navigation-button.is-closing .navigation-button-back {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-ink);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.navigation-button.is-closing .navigation-button-back {
+  display: none;
+}
+
+.navigation-button:is(.is-expanded, .is-closing),
+.navigation-button:is(.is-expanded, .is-closing):hover {
+  --nav-button-outline-width: 2px;
 }
 
 .navigation-button:focus-visible {
@@ -243,9 +322,17 @@ body {
   .navigation-button:hover {
     --nav-button-outline-width: var(--nav-button-outline-width-hover);
     font-weight: var(--nav-font-weight-hover);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
+}
+
+.navigation-button.is-closing .navigation-button-base {
+  opacity: 1;
+  transition: opacity 120ms ease-out 190ms;
+}
+
+.navigation-button.is-closing .navigation-button-preview {
+  opacity: var(--zero);
+  transition: opacity 120ms ease-out 190ms;
 }
 
 @media (orientation: landscape) and (min-width: 35rem) {
