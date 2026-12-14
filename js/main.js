@@ -4,18 +4,50 @@
   /* CONFIG: shared timing and collision values. */
   const CONFIG = Object.freeze({
     clickMovementThreshold: 4,
+    collisionIterations: 4,
     collisionOverlapAllowance: 2,
-    collisionRestitution: 0.9,
-    collisionSeparationSpeedScale: 0.16,
+    collisionRestitution: 0.42,
+    collisionSeparationSpeedScale: 0.025,
+    floatAngularDamping: 5.6,
+    floatMaximumAngularVelocity: 38,
+    floatRotationLimit: 16,
+    floatRotationReturnStrength: 32,
+    gravityAcceleration: 1700,
+    gravityAngularDamping: 3.1,
+    gravityCollisionRestitution: 0.16,
+    gravityContactSettleSpeed: 115,
+    gravityFloorFriction: 14,
+    gravityFloorRestitution: 0,
+    gravityImpactBounceThreshold: 0.18,
+    gravityImpactRestitution: 0.16,
+    gravityBridgeSupportFraction: 0.12,
+    gravityOrderClearance: 0.1,
+    gravityStackSlidingDamping: 30,
+    gravitySurfaceSlidingDamping: 22,
+    gravityLogoSupportFraction: 0.18,
+    gravityPerchMinimumFallSpeed: 0.22,
+    gravityPerchRotationNudge: 0.008,
+    gravityPerchVelocityThreshold: 0.12,
+    gravityRotationLimit: 45,
+    gravityStableFloorAngle: 12,
+    gravitySupportTolerance: 2.5,
+    gravitySettleSpeed: 38,
+    gravitySpinMinimumImpulse: 85,
+    gravitySupportNormal: 0.94,
+    gravitySurfaceFriction: 0.72,
+    gravityUnsupportedFallSpeed: 16,
+    gravityWallFriction: 4.5,
+    gravityWallRestitution: 0,
     gestureVelocityWindow: 120,
     initialPlacementAttempts: 24,
     lineScrollDistance: 16,
     lineScrollMode: 1,
     maximumFrameDelta: 0.05,
     matterMaximumSpeedScale: 3,
+    matterGravityStrength: 2.15,
     matterMinimumSpeedScale: 0.72,
     matterRestitution: 1,
-    matterStepMilliseconds: 1000 / 60,
+    matterStepMilliseconds: 1000 / 120,
     matterWallEscapeDistance: 4,
     matterWallMinimumNormal: 0.3,
     matterWallThickness: 120,
@@ -25,9 +57,9 @@
     mobileNavigationMomentumDamping: 6.5,
     mobileNavigationMomentumMinimumSpeed: 30,
     mobileNavigationScrollSpeed: 0.65,
-    mobileThrowMaximumSpeed: 700,
+    mobileThrowMaximumSpeed: 1100,
     mobileThrowRecoveryDuration: 3400,
-    mobileThrowSpeedScale: 0.85,
+    mobileThrowSpeedScale: 1.15,
     navigationOverscrollResistance: 0.25,
     navigationInitialFrameDuration: 1 / 60,
     navigationReleaseDelay: 140,
@@ -52,11 +84,19 @@
     logoFadeMinimumDuration: 360,
     minimumMomentumSpeed: 40,
     momentumDamping: 0.75,
+    floatingMomentumDamping: 0.52,
+    floatingDragImpactMinimumSpeed: 12,
+    floatingDragImpactSpeedScale: 0.22,
+    floatingRestSpeed: 6,
+    floatingWallRestitution: 0.78,
     schenkSpeed: 100,
+    rotationImpactScale: 0.28,
+    rotationThrowScale: 0.16,
+    wallRotationImpactScale: 0.12,
     fullSpeedTravelDistance: 400,
-    throwMaximumSpeed: 600,
-    throwRecoveryDuration: 2200,
-    throwSpeedScale: 0.6,
+    throwMaximumSpeed: 1050,
+    throwRecoveryDuration: 2800,
+    throwSpeedScale: 1.25,
     transformPrecision: 2,
   });
 
@@ -65,6 +105,7 @@
     glassBack: ".glass-back",
     image: "img",
     glassExpansion: ".glass-expansion",
+    gravityToggle: ".gravity-toggle",
     logo: ".bouncing-logo",
     navigation: ".site-navigation",
     navigationButton: ".site-navigation .navigation-button",
@@ -96,6 +137,7 @@
   const logoElements = Array.from(document.querySelectorAll(SELECTORS.logo));
   const navigationButtons = Array.from(document.querySelectorAll(SELECTORS.navigationButton));
   const siteNavigation = document.querySelector(SELECTORS.navigation);
+  const gravityToggle = document.querySelector(SELECTORS.gravityToggle);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
   const glassBack = document.querySelector(SELECTORS.glassBack);
   const workPage = document.querySelector(SELECTORS.workPage);
@@ -107,6 +149,7 @@
   const state = {
     activePage: "",
     dragHasMoved: false,
+    dragAngle: 0,
     dragMovementX: 0,
     dragMovementY: 0,
     dragOffsetX: 0,
@@ -122,13 +165,20 @@
     expansionAnimation: null,
     expandedButton: null,
     frame: null,
+    gravityEnabled: false,
+    gravityTogglePointerId: null,
+    gravityToggleStartX: 0,
+    gravityToggleWasDragged: false,
+    gravityToggleSuppressClick: false,
     initialized: false,
     isGlassOpening: false,
     lastTimestamp: 0,
     logoFadeStarted: false,
     matterAccumulator: 0,
     matterBodies: new Map(),
+    matterDragConstraint: null,
     matterEngine: null,
+    matterWalls: [],
     navigationFrame: null,
     navigationMovement: 0,
     navigationMomentumFrame: null,
@@ -155,7 +205,10 @@
     previewButton: null,
   };
   const logos = logoElements.map((element) => ({
+    angle: 0,
+    angularVelocity: 0,
     element,
+    gravitySupported: false,
     height: 0,
     headingX: 1,
     headingY: 0,
@@ -1237,13 +1290,107 @@
   function handleDocumentPointerDown(event) {
     const target = event.target;
 
-    if (target instanceof Element && target.closest(".site-navigation")) {
+    if (target instanceof Element && target.closest(".site-navigation, .gravity-toggle")) {
       return;
     }
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     clearNavigationPreview();
+  }
+
+  // Updates the compact switch and changes the simulation without disturbing logo placement.
+  function setGravityEnabled(enabled) {
+    const wasGravityEnabled = state.gravityEnabled;
+
+    if (!enabled && wasGravityEnabled && window.Matter && state.matterEngine) {
+      logos.forEach((logo) => {
+        const body = state.matterBodies.get(logo);
+
+        if (!body) {
+          return;
+        }
+        logo.x = body.position.x - (logo.width / 2);
+        logo.y = body.position.y - (logo.height / 2);
+        logo.angle = clamp(body.angle * (180 / Math.PI), -CONFIG.floatRotationLimit, CONFIG.floatRotationLimit);
+      });
+    }
+    state.gravityEnabled = enabled;
+    gravityToggle?.classList.toggle(CLASSES.active, enabled);
+    gravityToggle?.setAttribute("aria-checked", String(enabled));
+    gravityToggle?.setAttribute("aria-label", enabled ? "Turn gravity off" : "Turn gravity on");
+    logos.forEach((logo) => {
+      logo.throwDuration = 0;
+      logo.throwRecoveryDuration = 0;
+      if (enabled) {
+        logo.velocityX = 0;
+        logo.velocityY = Math.max(80, logo.velocityY);
+        logo.gravitySupported = false;
+        constrainGravityLogoToFloor(logo, getInset());
+      } else {
+        logo.angle = clamp(logo.angle, -CONFIG.floatRotationLimit, CONFIG.floatRotationLimit);
+        const velocity = getRandomVelocity(getLogoSpeed(logo));
+
+        logo.velocityX = velocity.velocityX;
+        logo.velocityY = velocity.velocityY;
+        logo.angularVelocity = 0;
+        constrainLogoToWindow(logo, getInset());
+      }
+    });
+    if (enabled) {
+      setupRigidBodyPhysics(getInset(), getViewport());
+    } else {
+      state.matterDragConstraint = null;
+    }
+  }
+
+  // Supports both a simple click and an intuitive horizontal switch drag.
+  function handleGravityTogglePointerDown(event) {
+    if (!gravityToggle || event.button !== 0 || state.gravityTogglePointerId !== null) {
+      return;
+    }
+    event.preventDefault();
+    state.gravityTogglePointerId = event.pointerId;
+    state.gravityToggleStartX = event.clientX;
+    state.gravityToggleWasDragged = false;
+    gravityToggle.setPointerCapture?.(event.pointerId);
+  }
+
+  function handleGravityTogglePointerMove(event) {
+    if (!gravityToggle || state.gravityTogglePointerId !== event.pointerId) {
+      return;
+    }
+    const bounds = gravityToggle.getBoundingClientRect();
+
+    if (Math.abs(event.clientX - state.gravityToggleStartX) > CONFIG.clickMovementThreshold) {
+      state.gravityToggleWasDragged = true;
+      const nextEnabled = event.clientX >= bounds.left + (bounds.width / 2);
+
+      if (nextEnabled !== state.gravityEnabled) {
+        setGravityEnabled(nextEnabled);
+      }
+    }
+  }
+
+  function releaseGravityTogglePointer(event, shouldToggle) {
+    if (!gravityToggle || state.gravityTogglePointerId !== event.pointerId) {
+      return;
+    }
+    if (shouldToggle && !state.gravityToggleWasDragged) {
+      setGravityEnabled(!state.gravityEnabled);
+    }
+    state.gravityToggleSuppressClick = true;
+    state.gravityTogglePointerId = null;
+    state.gravityToggleWasDragged = false;
+    gravityToggle.releasePointerCapture?.(event.pointerId);
+  }
+
+  function handleGravityToggleClick() {
+    if (state.gravityToggleSuppressClick) {
+      state.gravityToggleSuppressClick = false;
+      return;
+    }
+    setGravityEnabled(!state.gravityEnabled);
   }
 
   // Closes the glass when its full-screen surface is clicked.
@@ -1279,7 +1426,7 @@
   // Paints one logo at its current coordinates.
   function renderLogo(logo) {
     logo.element.style.transform = "translate3d(" + formatCoordinate(logo.x) + "px, "
-      + formatCoordinate(logo.y) + "px, 0)";
+      + formatCoordinate(logo.y) + "px, 0) rotate(" + formatCoordinate(logo.angle) + "deg)";
   }
 
   // Paints every logo at its current coordinates.
@@ -1335,7 +1482,7 @@
     const currentSpeed = Math.hypot(logo.velocityX, logo.velocityY);
 
     logo.speed = speed;
-    if (state.initialized && logo.throwDuration === 0 && currentSpeed > 0) {
+    if (state.initialized && !state.gravityEnabled && logo.throwDuration === 0 && currentSpeed > 0) {
       logo.velocityX = (logo.velocityX / currentSpeed) * speed;
       logo.velocityY = (logo.velocityY / currentSpeed) * speed;
     }
@@ -1345,20 +1492,106 @@
   function measureLogo(logo, viewport, inset) {
     const bounds = logo.element.getBoundingClientRect();
 
-    logo.width = bounds.width;
-    logo.height = bounds.height;
+    // Offset dimensions stay stable while the element itself is visually rotated.
+    logo.width = logo.element.offsetWidth || bounds.width;
+    logo.height = logo.element.offsetHeight || bounds.height;
     logo.maximumX = Math.max(inset, viewport.width - logo.width - inset);
     logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
   }
 
-  // Returns whether two logo boxes exceed the allowed visual overlap.
-  function overlaps(first, second) {
-    const allowance = CONFIG.collisionOverlapAllowance;
+  // Returns the four visible corners of a logo's rotated rectangular face.
+  function getLogoCorners(logo) {
+    const radians = logo.angle * (Math.PI / 180);
+    const cosine = Math.cos(radians);
+    const sine = Math.sin(radians);
+    const centerX = logo.x + (logo.width / 2);
+    const centerY = logo.y + (logo.height / 2);
+    const halfWidth = logo.width / 2;
+    const halfHeight = logo.height / 2;
 
-    return first.x < second.x + second.width - allowance
-      && first.x + first.width > second.x + allowance
-      && first.y < second.y + second.height - allowance
-      && first.y + first.height > second.y + allowance;
+    return [
+      [-halfWidth, -halfHeight],
+      [halfWidth, -halfHeight],
+      [halfWidth, halfHeight],
+      [-halfWidth, halfHeight],
+    ].map(([offsetX, offsetY]) => ({
+      x: centerX + (offsetX * cosine) - (offsetY * sine),
+      y: centerY + (offsetX * sine) + (offsetY * cosine),
+    }));
+  }
+
+  function projectCorners(corners, axisX, axisY) {
+    const values = corners.map((corner) => (corner.x * axisX) + (corner.y * axisY));
+
+    return { maximum: Math.max(...values), minimum: Math.min(...values) };
+  }
+
+  // Uses SAT so visible, rotated edges collide instead of the logos' unrotated layout boxes.
+  function getLogoCollision(first, second) {
+    const firstCorners = getLogoCorners(first);
+    const secondCorners = getLogoCorners(second);
+    const axes = [];
+    let smallestOverlap = Number.POSITIVE_INFINITY;
+    let normalX = 0;
+    let normalY = 0;
+
+    [firstCorners, secondCorners].forEach((corners) => {
+      corners.forEach((corner, index) => {
+        const next = corners[(index + 1) % corners.length];
+        const edgeX = next.x - corner.x;
+        const edgeY = next.y - corner.y;
+        const length = Math.hypot(edgeX, edgeY) || 1;
+
+        axes.push({ x: -edgeY / length, y: edgeX / length });
+      });
+    });
+    axes.forEach((axis) => {
+      const firstProjection = projectCorners(firstCorners, axis.x, axis.y);
+      const secondProjection = projectCorners(secondCorners, axis.x, axis.y);
+      const overlap = Math.min(firstProjection.maximum, secondProjection.maximum)
+        - Math.max(firstProjection.minimum, secondProjection.minimum);
+
+      if (overlap <= 0) {
+        smallestOverlap = -1;
+        return;
+      }
+      if (overlap < smallestOverlap) {
+        const firstCenterX = first.x + (first.width / 2);
+        const firstCenterY = first.y + (first.height / 2);
+        const secondCenterX = second.x + (second.width / 2);
+        const secondCenterY = second.y + (second.height / 2);
+        const direction = ((secondCenterX - firstCenterX) * axis.x)
+          + ((secondCenterY - firstCenterY) * axis.y);
+
+        smallestOverlap = overlap;
+        normalX = direction >= 0 ? axis.x : -axis.x;
+        normalY = direction >= 0 ? axis.y : -axis.y;
+      }
+    });
+    if (smallestOverlap <= 0 || !Number.isFinite(smallestOverlap)) {
+      return null;
+    }
+    const firstContact = firstCorners.reduce((furthest, corner) => (
+      ((corner.x * normalX) + (corner.y * normalY))
+        > ((furthest.x * normalX) + (furthest.y * normalY)) ? corner : furthest
+    ));
+    const secondContact = secondCorners.reduce((furthest, corner) => (
+      ((corner.x * normalX) + (corner.y * normalY))
+        < ((furthest.x * normalX) + (furthest.y * normalY)) ? corner : furthest
+    ));
+
+    return {
+      contactX: (firstContact.x + secondContact.x) / 2,
+      contactY: (firstContact.y + secondContact.y) / 2,
+      normalX,
+      normalY,
+      overlap: smallestOverlap,
+    };
+  }
+
+  // Returns whether the two visible logo faces overlap.
+  function overlaps(first, second) {
+    return Boolean(getLogoCollision(first, second));
   }
 
   // Returns whether two logo boxes meet at the permitted overlap boundary.
@@ -1397,6 +1630,55 @@
       return null;
     }
     return clamp(entry, 0, 1);
+  }
+
+  // Finds the first rotated-edge collision along a gravity-mode drag, preventing tunnelling.
+  function getGravityDragCollisionProgress(logo, other, nextX, nextY) {
+    const startX = logo.x;
+    const startY = logo.y;
+    const distanceX = nextX - startX;
+    const distanceY = nextY - startY;
+    const getCollisionAt = (progress) => {
+      logo.x = startX + (distanceX * progress);
+      logo.y = startY + (distanceY * progress);
+      const collision = getLogoCollision(logo, other);
+
+      logo.x = startX;
+      logo.y = startY;
+      return collision;
+    };
+    const initialCollision = getCollisionAt(0);
+
+    if (initialCollision) {
+      const movingAway = (distanceX * initialCollision.normalX)
+        + (distanceY * initialCollision.normalY) < 0;
+
+      return movingAway ? null : 0;
+    }
+    let previousProgress = 0;
+
+    for (let step = 1; step <= 24; step += 1) {
+      const progress = step / 24;
+
+      if (!getCollisionAt(progress)) {
+        previousProgress = progress;
+        continue;
+      }
+      let minimum = previousProgress;
+      let maximum = progress;
+
+      for (let iteration = 0; iteration < 10; iteration += 1) {
+        const middle = (minimum + maximum) / 2;
+
+        if (getCollisionAt(middle)) {
+          maximum = middle;
+        } else {
+          minimum = middle;
+        }
+      }
+      return minimum;
+    }
+    return null;
   }
 
   // Returns entry and exit times for one axis of a swept collision path.
@@ -1514,13 +1796,20 @@
       logos.forEach((logo) => {
         updateResponsiveLogoSpeed(logo, inset);
         logo.x = clamp(logo.x, inset, logo.maximumX);
-        if (logo.y > logo.maximumY) {
-          logo.y = logo.maximumY;
-          logo.velocityY = -Math.abs(logo.velocityY);
+        const maximumY = state.gravityEnabled ? getGravityFloorY(logo, inset) : logo.maximumY;
+
+        if (logo.y > maximumY) {
+          logo.y = maximumY;
+          logo.velocityY = state.gravityEnabled ? 0 : -Math.abs(logo.velocityY);
         } else {
-          logo.y = clamp(logo.y, inset, logo.maximumY);
+          logo.y = clamp(logo.y, inset, maximumY);
         }
       });
+    }
+    logos.forEach((logo) => constrainLogoToWindow(logo, inset));
+    enforceLogoOrder(inset);
+    if (state.gravityEnabled && state.matterEngine) {
+      setupRigidBodyPhysics(inset, viewport);
     }
     state.needsMeasure = false;
     renderLogos();
@@ -1766,22 +2055,823 @@
     return true;
   }
 
+  // Builds the single rigid-body world used for both drifting and gravity interactions.
+  function setupRigidBodyPhysics(inset, viewport) {
+    const Matter = window.Matter;
+
+    if (!Matter) {
+      return false;
+    }
+    const { Bodies, Body, Engine, World } = Matter;
+    const engine = Engine.create({
+      enableSleeping: true,
+      gravity: { x: 0, y: CONFIG.matterGravityStrength, scale: 0.001 },
+      positionIterations: 14,
+      velocityIterations: 10,
+      constraintIterations: 4,
+    });
+    const thickness = 120;
+    const wallOptions = {
+      friction: 0.85,
+      frictionStatic: 1.2,
+      isStatic: true,
+      restitution: CONFIG.gravityImpactRestitution,
+    };
+    const walls = [
+      Bodies.rectangle(viewport.width / 2, inset - (thickness / 2), viewport.width + (thickness * 2), thickness, wallOptions),
+      Bodies.rectangle(viewport.width / 2, viewport.height - inset + (thickness / 2), viewport.width + (thickness * 2), thickness, wallOptions),
+      Bodies.rectangle(inset - (thickness / 2), viewport.height / 2, thickness, viewport.height + (thickness * 2), wallOptions),
+      Bodies.rectangle(viewport.width - inset + (thickness / 2), viewport.height / 2, thickness, viewport.height + (thickness * 2), wallOptions),
+    ];
+
+    state.matterBodies = new Map();
+    logos.forEach((logo) => {
+      const body = Bodies.rectangle(
+        logo.x + (logo.width / 2),
+        logo.y + (logo.height / 2),
+        logo.width,
+        logo.height,
+        {
+          friction: 0.02,
+          frictionAir: 0,
+          frictionStatic: 0.02,
+          restitution: CONFIG.gravityImpactRestitution,
+          slop: 0.01,
+        },
+      );
+
+      Body.setAngle(body, logo.angle * (Math.PI / 180));
+      Body.setVelocity(body, { x: logo.velocityX / 60, y: logo.velocityY / 60 });
+      state.matterBodies.set(logo, body);
+    });
+    World.add(engine.world, [...walls, ...state.matterBodies.values()]);
+    state.matterEngine = engine;
+    state.matterWalls = walls;
+    state.matterAccumulator = 0;
+    configureRigidBodyMode();
+    return true;
+  }
+
+  // Switches the same world between playful floating and high-friction, sleeping gravity.
+  function configureRigidBodyMode() {
+    const Matter = window.Matter;
+
+    if (!Matter || !state.matterEngine) {
+      return;
+    }
+    const gravityOn = state.gravityEnabled;
+
+    state.matterEngine.gravity.y = gravityOn ? CONFIG.matterGravityStrength : 0;
+    state.matterEngine.gravity.scale = 0.001;
+    state.matterWalls.forEach((wall) => {
+      wall.friction = gravityOn ? 0.85 : 0;
+      wall.frictionStatic = gravityOn ? 1.2 : 0;
+      wall.restitution = gravityOn ? CONFIG.gravityImpactRestitution : 0.78;
+    });
+    logos.forEach((logo) => {
+      const body = state.matterBodies.get(logo);
+
+      if (!body) {
+        return;
+      }
+      body.friction = gravityOn ? 0.82 : 0.02;
+      body.frictionStatic = gravityOn ? 1.25 : 0.02;
+      body.frictionAir = gravityOn ? 0.003 : 0;
+      body.restitution = gravityOn ? CONFIG.gravityImpactRestitution : 0.72;
+      Matter.Sleeping.set(body, false);
+      if (gravityOn) {
+        Matter.Body.setVelocity(body, { x: body.velocity.x * 0.25, y: Math.max(0.5, body.velocity.y) });
+      }
+    });
+  }
+
+  // Enforces the portfolio-specific rule that Schenk always remains beneath Alex.
+  function enforceRigidLogoOrder() {
+    const Matter = window.Matter;
+    const alex = logos.find((logo) => logo.element.dataset.logo === "alex");
+    const schenk = logos.find((logo) => logo.element.dataset.logo === "schenk");
+    const alexBody = alex && state.matterBodies.get(alex);
+    const schenkBody = schenk && state.matterBodies.get(schenk);
+
+    if (!Matter || !alexBody || !schenkBody) {
+      return;
+    }
+    // Ordinary contact is resolved by Matter. Intervene only if Alex's center has genuinely
+    // crossed beneath Schenk's; touching faces must never be treated as a crossing.
+    if (alexBody.position.y < schenkBody.position.y) {
+      return;
+    }
+    const alexLowerExtent = alexBody.bounds.max.y - alexBody.position.y;
+    const schenkUpperExtent = schenkBody.position.y - schenkBody.bounds.min.y;
+    const safeAlexY = schenkBody.position.y - schenkUpperExtent - alexLowerExtent
+      - CONFIG.gravityOrderClearance;
+
+    // Matter owns all collision velocity. This rare safety correction preserves ordering without
+    // manufacturing lift, a bounce, or a second contact response.
+    Matter.Body.setPosition(alexBody, {
+      x: alexBody.position.x,
+      y: safeAlexY,
+    });
+  }
+
+  // The rigid-body walls keep collisions natural; this final pass guarantees the rotated visual face
+  // itself can never render beyond the viewport, even during a high-speed physics step.
+  function constrainRigidLogoToViewport(logo, inset) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !body) {
+      return;
+    }
+    logo.x = body.position.x - (logo.width / 2);
+    logo.y = body.position.y - (logo.height / 2);
+    logo.angle = body.angle * (180 / Math.PI);
+    constrainGravityRotation(logo, inset);
+    const bounds = getGravityBounds(logo, inset);
+    const nextX = clamp(logo.x, bounds.minimumX, bounds.maximumX);
+    const nextY = clamp(logo.y, bounds.minimumY, bounds.maximumY);
+    const hitVerticalEdge = nextX !== logo.x;
+    const hitHorizontalEdge = nextY !== logo.y;
+
+    if (logo.angle !== body.angle * (180 / Math.PI)) {
+      Matter.Body.setAngle(body, logo.angle * (Math.PI / 180));
+    }
+    if (hitVerticalEdge || hitHorizontalEdge) {
+      const movingOutwardHorizontally = hitVerticalEdge
+        && ((nextX > logo.x && body.velocity.x > 0) || (nextX < logo.x && body.velocity.x < 0));
+      const movingOutwardVertically = hitHorizontalEdge
+        && ((nextY > logo.y && body.velocity.y > 0) || (nextY < logo.y && body.velocity.y < 0));
+
+      Matter.Body.setPosition(body, {
+        x: nextX + (logo.width / 2),
+        y: nextY + (logo.height / 2),
+      });
+      Matter.Body.setVelocity(body, {
+        x: movingOutwardHorizontally ? 0 : body.velocity.x,
+        y: movingOutwardVertically ? 0 : body.velocity.y,
+      });
+      if (movingOutwardHorizontally || movingOutwardVertically) {
+        Matter.Body.setAngularVelocity(body, 0);
+      }
+    }
+  }
+
+  // Applies strong tangential resistance only after a rebound has ended, so marks grip instead of slide.
+  function applyRigidContactFriction(inset, viewport, elapsed) {
+    const alex = logos.find((logo) => logo.element.dataset.logo === "alex");
+    const schenk = logos.find((logo) => logo.element.dataset.logo === "schenk");
+    const Matter = window.Matter;
+
+    if (!Matter || !alex || !schenk) {
+      return;
+    }
+    const dampSurfaceMotion = (logo) => {
+      const body = state.matterBodies.get(logo);
+      const support = getRigidLogoSupport(logo, inset, viewport);
+
+      if (!body || !support.floorContact || body.velocity.y < -CONFIG.gravityImpactBounceThreshold) {
+        return;
+      }
+      Matter.Body.setVelocity(body, {
+        x: body.velocity.x * Math.exp(-CONFIG.gravitySurfaceSlidingDamping * elapsed),
+        y: body.velocity.y,
+      });
+    };
+    dampSurfaceMotion(alex);
+    dampSurfaceMotion(schenk);
+
+    const stackSupport = hasRigidLogoSupport(alex, schenk)
+      || hasRigidBridgeSupport(alex, schenk, inset, viewport);
+
+    if (!stackSupport) {
+      return;
+    }
+    const alexBody = state.matterBodies.get(alex);
+    const schenkBody = state.matterBodies.get(schenk);
+
+    if (!alexBody || !schenkBody || alexBody.velocity.y < -CONFIG.gravityImpactBounceThreshold) {
+      return;
+    }
+    const sharedVelocityX = (alexBody.velocity.x + schenkBody.velocity.x) / 2;
+    const blend = 1 - Math.exp(-CONFIG.gravityStackSlidingDamping * elapsed);
+
+    Matter.Body.setVelocity(alexBody, {
+      x: alexBody.velocity.x + ((sharedVelocityX - alexBody.velocity.x) * blend),
+      y: alexBody.velocity.y,
+    });
+    Matter.Body.setVelocity(schenkBody, {
+      x: schenkBody.velocity.x + ((sharedVelocityX - schenkBody.velocity.x) * blend),
+      y: schenkBody.velocity.y,
+    });
+  }
+
+  // A body may sleep only when its weight is genuinely carried by the floor, a wall-and-floor
+  // corner, or the other logo. A single point touch is deliberately not considered a rest.
+  function getRigidLogoSupport(logo, inset, viewport) {
+    const body = state.matterBodies.get(logo);
+
+    if (!body) {
+      return { floor: false, leftWall: false, rightWall: false };
+    }
+    const pose = {
+      angle: body.angle * (180 / Math.PI),
+      height: logo.height,
+      width: logo.width,
+      x: body.position.x - (logo.width / 2),
+      y: body.position.y - (logo.height / 2),
+    };
+    const corners = getLogoCorners(pose);
+    const minimumX = Math.min(...corners.map((corner) => corner.x));
+    const maximumX = Math.max(...corners.map((corner) => corner.x));
+    const maximumY = Math.max(...corners.map((corner) => corner.y));
+    const tolerance = CONFIG.gravitySupportTolerance;
+    const leftWall = minimumX <= inset + tolerance;
+    const rightWall = maximumX >= viewport.width - inset - tolerance;
+    const touchingFloor = maximumY >= viewport.height - inset - tolerance;
+    const isNearLevel = Math.abs(pose.angle) <= CONFIG.gravityStableFloorAngle;
+    const floorCorners = corners.filter((corner) => maximumY - corner.y <= tolerance);
+    const floorContactX = floorCorners.reduce((total, corner) => total + corner.x, 0)
+      / Math.max(floorCorners.length, 1);
+
+    return {
+      floor: touchingFloor && (isNearLevel || leftWall || rightWall),
+      floorContact: touchingFloor,
+      floorContactX,
+      leftWall,
+      rightWall,
+    };
+  }
+
+  // Returns the actual (or near) contact geometry between two rotated logo faces.
+  function getRigidLogoContact(upper, lower) {
+    const upperBody = state.matterBodies.get(upper);
+    const lowerBody = state.matterBodies.get(lower);
+
+    if (!upperBody || !lowerBody) {
+      return null;
+    }
+    const upperPose = {
+      angle: upperBody.angle * (180 / Math.PI),
+      height: upper.height,
+      width: upper.width,
+      x: upperBody.position.x - (upper.width / 2),
+      y: upperBody.position.y - (upper.height / 2),
+    };
+    const lowerPose = {
+      angle: lowerBody.angle * (180 / Math.PI),
+      height: lower.height,
+      width: lower.width,
+      x: lowerBody.position.x - (lower.width / 2),
+      y: lowerBody.position.y - (lower.height / 2),
+    };
+    const upperCorners = getLogoCorners(upperPose);
+    const lowerCorners = getLogoCorners(lowerPose);
+    const upperBottom = Math.max(...upperCorners.map((corner) => corner.y));
+    const lowerTop = Math.min(...lowerCorners.map((corner) => corner.y));
+    const upperMinimumX = Math.min(...upperCorners.map((corner) => corner.x));
+    const upperMaximumX = Math.max(...upperCorners.map((corner) => corner.x));
+    const lowerMinimumX = Math.min(...lowerCorners.map((corner) => corner.x));
+    const lowerMaximumX = Math.max(...lowerCorners.map((corner) => corner.x));
+    const supportMinimumX = Math.max(upperMinimumX, lowerMinimumX);
+    const supportMaximumX = Math.min(upperMaximumX, lowerMaximumX);
+    const supportWidth = supportMaximumX - supportMinimumX;
+    const collision = getLogoCollision(upperPose, lowerPose);
+    const touching = Boolean(collision)
+      || (Math.abs(lowerTop - upperBottom) <= CONFIG.gravitySupportTolerance && supportWidth >= 0);
+
+    if (!touching) {
+      return null;
+    }
+    return {
+      contactX: collision
+        ? collision.contactX
+        : clamp(upperBody.position.x, supportMinimumX, supportMaximumX),
+      supportWidth,
+    };
+  }
+
+  // A logo can support another only through a broad, nearly level upper face beneath its center.
+  function hasRigidLogoSupport(upper, lower) {
+    const upperBody = state.matterBodies.get(upper);
+    const lowerBody = state.matterBodies.get(lower);
+
+    if (!upperBody || !lowerBody) {
+      return false;
+    }
+    const upperPose = {
+      angle: upperBody.angle * (180 / Math.PI),
+      height: upper.height,
+      width: upper.width,
+      x: upperBody.position.x - (upper.width / 2),
+      y: upperBody.position.y - (upper.height / 2),
+    };
+    const lowerPose = {
+      angle: lowerBody.angle * (180 / Math.PI),
+      height: lower.height,
+      width: lower.width,
+      x: lowerBody.position.x - (lower.width / 2),
+      y: lowerBody.position.y - (lower.height / 2),
+    };
+    const upperCorners = getLogoCorners(upperPose);
+    const lowerCorners = getLogoCorners(lowerPose);
+    const upperBottom = Math.max(...upperCorners.map((corner) => corner.y));
+    const lowerTop = Math.min(...lowerCorners.map((corner) => corner.y));
+    const upperMinimumX = Math.min(...upperCorners.map((corner) => corner.x));
+    const upperMaximumX = Math.max(...upperCorners.map((corner) => corner.x));
+    const lowerMinimumX = Math.min(...lowerCorners.map((corner) => corner.x));
+    const lowerMaximumX = Math.max(...lowerCorners.map((corner) => corner.x));
+    const supportMinimumX = Math.max(upperMinimumX, lowerMinimumX);
+    const supportMaximumX = Math.min(upperMaximumX, lowerMaximumX);
+    const supportWidth = supportMaximumX - supportMinimumX;
+    const upperCenterX = upperBody.position.x;
+    const requiredWidth = Math.min(upper.width, lower.width) * CONFIG.gravityLogoSupportFraction;
+
+    return Math.abs(lowerTop - upperBottom) <= CONFIG.gravitySupportTolerance
+      && Math.abs(upperPose.angle) <= CONFIG.gravityStableFloorAngle
+      && supportWidth >= requiredWidth
+      && upperCenterX >= supportMinimumX
+      && upperCenterX <= supportMaximumX;
+  }
+
+  // A tilted logo can rest if its two ends are supported by the floor and the other logo.
+  function hasRigidBridgeSupport(upper, lower, inset, viewport) {
+    const upperBody = state.matterBodies.get(upper);
+    const floorSupport = getRigidLogoSupport(upper, inset, viewport);
+    const logoContact = getRigidLogoContact(upper, lower);
+
+    if (!upperBody || !floorSupport.floorContact || !logoContact) {
+      return false;
+    }
+    const floorOffset = floorSupport.floorContactX - upperBody.position.x;
+    const logoOffset = logoContact.contactX - upperBody.position.x;
+    const minimumSpan = upper.width * CONFIG.gravityBridgeSupportFraction;
+
+    return floorOffset * logoOffset < 0
+      && Math.abs(floorSupport.floorContactX - logoContact.contactX) >= minimumSpan;
+  }
+
+  // Stops gravity-mode spin at ±45° without changing linear collision motion.
+  function constrainRigidLogoRotation(logo) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !body) {
+      return;
+    }
+    const limit = CONFIG.gravityRotationLimit * (Math.PI / 180);
+
+    if (body.angle > limit) {
+      Matter.Body.setAngle(body, limit);
+      Matter.Body.setAngularVelocity(body, Math.min(0, body.angularVelocity));
+    } else if (body.angle < -limit) {
+      Matter.Body.setAngle(body, -limit);
+      Matter.Body.setAngularVelocity(body, Math.max(0, body.angularVelocity));
+    }
+  }
+
+  // Pushes a precarious body out of a false equilibrium instead of allowing Matter to sleep it.
+  function destabilizeRigidPerch(logo) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !body || logo === state.draggedLogo) {
+      return;
+    }
+    const pose = {
+      angle: body.angle * (180 / Math.PI),
+      height: logo.height,
+      width: logo.width,
+      x: body.position.x - (logo.width / 2),
+      y: body.position.y - (logo.height / 2),
+    };
+    const lowestCorner = getLogoCorners(pose).reduce((lowest, corner) => (
+      corner.y > lowest.y ? corner : lowest
+    ));
+    const tipDirection = Math.sign(body.position.x - lowestCorner.x)
+      || Math.sign(body.angle)
+      || 1;
+
+    Matter.Sleeping.set(body, false);
+    Matter.Body.setVelocity(body, {
+      x: body.velocity.x,
+      y: Math.max(body.velocity.y, CONFIG.gravityPerchMinimumFallSpeed),
+    });
+    Matter.Body.setAngularVelocity(
+      body,
+      body.angularVelocity + (tipDirection * CONFIG.gravityPerchRotationNudge),
+    );
+  }
+
+  // Anti-perch corrections are allowed only after ordinary falling and bounce motion has ended.
+  function isRigidBodyQuiescent(logo) {
+    const body = state.matterBodies.get(logo);
+
+    return Boolean(body)
+      && Math.hypot(body.velocity.x, body.velocity.y) <= CONFIG.gravityPerchVelocityThreshold
+      && Math.abs(body.angularVelocity) <= CONFIG.gravityPerchVelocityThreshold;
+  }
+
+  // Enforces a complete support chain: Schenk must be grounded, and Alex may rest on Schenk only
+  // after Schenk is grounded. This removes all unsupported, balanced-looking settle states.
+  function enforceRigidGravitySupport(inset, viewport) {
+    const alex = logos.find((logo) => logo.element.dataset.logo === "alex");
+    const schenk = logos.find((logo) => logo.element.dataset.logo === "schenk");
+
+    if (!alex || !schenk) {
+      return;
+    }
+    const schenkSupport = getRigidLogoSupport(schenk, inset, viewport);
+    const schenkIsSupported = schenkSupport.floor;
+
+    if (!schenkIsSupported && isRigidBodyQuiescent(schenk)) {
+      destabilizeRigidPerch(schenk);
+    }
+    const alexSupport = getRigidLogoSupport(alex, inset, viewport);
+    const alexIsSupported = alexSupport.floor
+      || (schenkIsSupported && (hasRigidLogoSupport(alex, schenk)
+        || hasRigidBridgeSupport(alex, schenk, inset, viewport)));
+
+    if (!alexIsSupported && isRigidBodyQuiescent(alex)) {
+      destabilizeRigidPerch(alex);
+    }
+  }
+
+  // Advances Matter at a fixed cadence and copies its solved positions back into the DOM layer.
+  function advanceRigidBodyPhysics(elapsed) {
+    const Matter = window.Matter;
+
+    if (!Matter || !state.matterEngine) {
+      return false;
+    }
+    state.matterAccumulator += elapsed * 1000;
+    while (state.matterAccumulator >= CONFIG.matterStepMilliseconds) {
+      Matter.Engine.update(state.matterEngine, CONFIG.matterStepMilliseconds);
+      if (state.gravityEnabled) {
+        logos.forEach(constrainRigidLogoRotation);
+      }
+      enforceRigidLogoOrder();
+      if (state.gravityEnabled) {
+        const inset = getInset();
+
+        logos.forEach((logo) => constrainRigidLogoToViewport(logo, inset));
+        enforceRigidLogoOrder();
+        logos.forEach((logo) => constrainRigidLogoToViewport(logo, inset));
+        applyRigidContactFriction(inset, getViewport(), CONFIG.matterStepMilliseconds / 1000);
+        enforceRigidGravitySupport(inset, getViewport());
+      }
+      if (!state.gravityEnabled) {
+        logos.forEach((logo) => {
+          const body = state.matterBodies.get(logo);
+          const speed = Math.hypot(body.velocity.x, body.velocity.y);
+          const targetSpeed = logo.speed / 60;
+
+          if (speed < targetSpeed * 0.7) {
+            const velocity = getRandomVelocity(logo.speed);
+
+            Matter.Body.setVelocity(body, { x: velocity.velocityX / 60, y: velocity.velocityY / 60 });
+          }
+          const maximumAngle = CONFIG.floatRotationLimit * (Math.PI / 180);
+
+          if (body.angle > maximumAngle || body.angle < -maximumAngle) {
+            Matter.Body.setAngle(body, clamp(body.angle, -maximumAngle, maximumAngle));
+            Matter.Body.setAngularVelocity(body, 0);
+          }
+        });
+      }
+      state.matterAccumulator -= CONFIG.matterStepMilliseconds;
+    }
+    logos.forEach((logo) => {
+      const body = state.matterBodies.get(logo);
+
+      if (!body) {
+        return;
+      }
+      if (logo === state.draggedLogo) {
+        Matter.Body.setAngle(body, state.dragAngle * (Math.PI / 180));
+        Matter.Body.setAngularVelocity(body, 0);
+      }
+      logo.x = body.position.x - (logo.width / 2);
+      logo.y = body.position.y - (logo.height / 2);
+      logo.angle = body.angle * (180 / Math.PI);
+      logo.velocityX = body.velocity.x * 60;
+      logo.velocityY = body.velocity.y * 60;
+    });
+    return true;
+  }
+
+  function startRigidDrag(logo, event) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !state.matterEngine || !body) {
+      return;
+    }
+    state.matterDragConstraint = Matter.Constraint.create({
+      bodyB: body,
+      damping: 0.16,
+      length: 0,
+      pointA: { x: event.clientX, y: event.clientY },
+      pointB: { x: event.clientX - body.position.x, y: event.clientY - body.position.y },
+      stiffness: 0.35,
+    });
+    Matter.World.add(state.matterEngine.world, state.matterDragConstraint);
+    Matter.Body.setAngle(body, state.dragAngle * (Math.PI / 180));
+    Matter.Body.setAngularVelocity(body, 0);
+    Matter.Sleeping.set(body, false);
+  }
+
+  function moveRigidDrag(event) {
+    if (state.matterDragConstraint) {
+      state.matterDragConstraint.pointA.x = event.clientX;
+      state.matterDragConstraint.pointA.y = event.clientY;
+    }
+  }
+
+  function finishRigidDrag(logo, isTouchThrow) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !body) {
+      return;
+    }
+    if (state.matterDragConstraint) {
+      Matter.World.remove(state.matterEngine.world, state.matterDragConstraint);
+      state.matterDragConstraint = null;
+    }
+    const speed = Math.hypot(state.dragVelocityX, state.dragVelocityY);
+
+    if (speed > 0) {
+      const scale = isTouchThrow ? CONFIG.mobileThrowSpeedScale : CONFIG.throwSpeedScale;
+      const maximum = isTouchThrow ? CONFIG.mobileThrowMaximumSpeed : CONFIG.throwMaximumSpeed;
+      const releaseSpeed = clamp(speed * scale, CONFIG.minimumMomentumSpeed, maximum);
+
+      Matter.Body.setVelocity(body, {
+        x: (state.dragVelocityX / speed) * (releaseSpeed / 60),
+        y: (state.dragVelocityY / speed) * (releaseSpeed / 60),
+      });
+    }
+  }
+
+  // Stops an interrupted rigid-body drag without converting it into a throw.
+  function cancelRigidDrag(logo) {
+    const Matter = window.Matter;
+    const body = state.matterBodies.get(logo);
+
+    if (!Matter || !body) {
+      return;
+    }
+    if (state.matterDragConstraint) {
+      Matter.World.remove(state.matterEngine.world, state.matterDragConstraint);
+      state.matterDragConstraint = null;
+    }
+    Matter.Body.setVelocity(body, { x: 0, y: 0 });
+    Matter.Body.setAngularVelocity(body, 0);
+    Matter.Sleeping.set(body, false);
+  }
+
   // Moves one coordinate and reflects it from its permitted edges.
   function advanceAxis(position, velocity, distance, minimum, maximum) {
     if (minimum === maximum) {
-      return { position: minimum, velocity };
+      return { collided: false, position: minimum, velocity };
     }
     let nextPosition = position + (velocity * distance);
     let nextVelocity = velocity;
+    let collided = false;
 
     if (nextPosition < minimum) {
       nextPosition = minimum + (minimum - nextPosition);
       nextVelocity = Math.abs(nextVelocity);
+      collided = true;
     } else if (nextPosition > maximum) {
       nextPosition = maximum - (nextPosition - maximum);
       nextVelocity = -Math.abs(nextVelocity);
+      collided = true;
     }
-    return { position: nextPosition, velocity: nextVelocity };
+    return { collided, position: nextPosition, velocity: nextVelocity };
+  }
+
+  // A glancing wall impact transfers some of the tangential travel into a short, visible turn.
+  function applyWallSpin(logo, hitVerticalWall, hitHorizontalWall) {
+    if (!hitVerticalWall && !hitHorizontalWall) {
+      return;
+    }
+    if (hitVerticalWall) {
+      logo.angularVelocity += logo.velocityY * CONFIG.wallRotationImpactScale;
+    }
+    if (hitHorizontalWall) {
+      logo.angularVelocity -= logo.velocityX * CONFIG.wallRotationImpactScale;
+    }
+    logo.angularVelocity *= 0.65;
+  }
+
+  // Returns the additional visual height introduced by rotating a rectangular wordmark.
+  function getRotationVerticalOverflow(logo) {
+    const radians = Math.abs(logo.angle) * (Math.PI / 180);
+    const rotatedHeight = (Math.abs(Math.sin(radians)) * logo.width)
+      + (Math.abs(Math.cos(radians)) * logo.height);
+
+    return Math.max(0, (rotatedHeight - logo.height) / 2);
+  }
+
+  function getRotationHorizontalOverflow(logo) {
+    const radians = Math.abs(logo.angle) * (Math.PI / 180);
+    const rotatedWidth = (Math.abs(Math.cos(radians)) * logo.width)
+      + (Math.abs(Math.sin(radians)) * logo.height);
+
+    return Math.max(0, (rotatedWidth - logo.width) / 2);
+  }
+
+  // Uses the rotated visual bounds, rather than the unrotated layout box, for every edge.
+  function getGravityBounds(logo, inset) {
+    const horizontalOverflow = getRotationHorizontalOverflow(logo);
+    const verticalOverflow = getRotationVerticalOverflow(logo);
+    const minimumX = inset + horizontalOverflow;
+    const minimumY = inset + verticalOverflow;
+
+    return {
+      maximumX: Math.max(minimumX, logo.maximumX - horizontalOverflow),
+      maximumY: Math.max(minimumY, logo.maximumY - verticalOverflow),
+      minimumX,
+      minimumY,
+    };
+  }
+
+  // Rotating a very wide mark on a short screen can otherwise make containment impossible.
+  function constrainGravityRotation(logo, inset) {
+    const availableWidth = logo.maximumX + logo.width - inset;
+    const availableHeight = logo.maximumY + logo.height - inset;
+    const fitsAtAngle = (angle) => {
+      const radians = Math.abs(angle) * (Math.PI / 180);
+      const rotatedWidth = (Math.abs(Math.cos(radians)) * logo.width)
+        + (Math.abs(Math.sin(radians)) * logo.height);
+      const rotatedHeight = (Math.abs(Math.sin(radians)) * logo.width)
+        + (Math.abs(Math.cos(radians)) * logo.height);
+
+      return rotatedWidth <= availableWidth && rotatedHeight <= availableHeight;
+    };
+
+    if (fitsAtAngle(logo.angle)) {
+      return;
+    }
+    const direction = Math.sign(logo.angle) || 1;
+    let minimum = 0;
+    let maximum = Math.abs(logo.angle);
+
+    for (let iteration = 0; iteration < 16; iteration += 1) {
+      const candidate = (minimum + maximum) / 2;
+
+      if (fitsAtAngle(candidate)) {
+        minimum = candidate;
+      } else {
+        maximum = candidate;
+      }
+    }
+    logo.angle = direction * minimum;
+    logo.angularVelocity = 0;
+  }
+
+  // Keeps the full rotated face inside the bottom window edge, not just its unrotated box.
+  function getGravityFloorY(logo, inset) {
+    return getGravityBounds(logo, inset).maximumY;
+  }
+
+  // Only a broad, near-level surface below a logo can count as a resting support.
+  function getGravitySupport(first, second, normalY, contactX, contactY) {
+    if (Math.abs(normalY) < CONFIG.gravitySupportNormal) {
+      return null;
+    }
+    const upper = normalY > 0 ? first : second;
+    const lower = upper === first ? second : first;
+    const upperCenterX = upper.x + (upper.width / 2);
+    const upperCenterY = upper.y + (upper.height / 2);
+    const horizontalInset = upper.width * 0.18;
+
+    if (contactY < upperCenterY + (upper.height * 0.08)
+      || contactX < upper.x + horizontalInset
+      || contactX > upper.x + upper.width - horizontalInset) {
+      return null;
+    }
+    return { lower, upper };
+  }
+
+  function constrainGravityLogoToFloor(logo, inset) {
+    constrainGravityRotation(logo, inset);
+    const bounds = getGravityBounds(logo, inset);
+    const wasOutsideHorizontalBounds = logo.x < bounds.minimumX || logo.x > bounds.maximumX;
+
+    logo.x = clamp(logo.x, bounds.minimumX, bounds.maximumX);
+    if (wasOutsideHorizontalBounds) {
+      logo.velocityX = 0;
+      logo.angularVelocity = 0;
+    }
+    if (logo.y >= bounds.maximumY) {
+      logo.y = bounds.maximumY;
+      logo.gravitySupported = true;
+      if (logo.velocityY > 0) {
+        logo.velocityY = 0;
+      }
+      logo.angularVelocity = 0;
+    } else if (logo.y < bounds.minimumY) {
+      logo.y = bounds.minimumY;
+      if (logo.velocityY < 0) {
+        logo.velocityY = 0;
+      }
+      logo.angularVelocity = 0;
+    }
+  }
+
+  // Keeps a rotated logo's actual visible outline within every viewport edge in either mode.
+  function constrainLogoToWindow(logo, inset) {
+    constrainGravityRotation(logo, inset);
+    const bounds = getGravityBounds(logo, inset);
+    const previousX = logo.x;
+    const previousY = logo.y;
+
+    logo.x = clamp(logo.x, bounds.minimumX, bounds.maximumX);
+    logo.y = clamp(logo.y, bounds.minimumY, bounds.maximumY);
+    if (logo.x !== previousX) {
+      logo.velocityX = state.gravityEnabled
+        ? 0
+        : (previousX < bounds.minimumX ? Math.abs(logo.velocityX) : -Math.abs(logo.velocityX));
+      logo.angularVelocity = 0;
+    }
+    if (logo.y !== previousY) {
+      logo.velocityY = state.gravityEnabled
+        ? 0
+        : (previousY < bounds.minimumY ? Math.abs(logo.velocityY) : -Math.abs(logo.velocityY));
+      logo.angularVelocity = 0;
+    }
+  }
+
+  function getLogoVisualEdges(logo) {
+    const corners = getLogoCorners(logo);
+
+    return corners.reduce((edges, corner) => ({
+      maximumY: Math.max(edges.maximumY, corner.y),
+      minimumY: Math.min(edges.minimumY, corner.y),
+    }), { maximumY: Number.NEGATIVE_INFINITY, minimumY: Number.POSITIVE_INFINITY });
+  }
+
+  // Alex permanently occupies the upper lane; Schenk can meet its lower edge but never cross it.
+  function enforceLogoOrder(inset) {
+    const alex = logos.find((logo) => logo.element.dataset.logo === "alex");
+    const schenk = logos.find((logo) => logo.element.dataset.logo === "schenk");
+
+    if (!alex || !schenk) {
+      return;
+    }
+    for (let iteration = 0; iteration < 3; iteration += 1) {
+      const alexEdges = getLogoVisualEdges(alex);
+      const schenkEdges = getLogoVisualEdges(schenk);
+      const overlap = alexEdges.maximumY - schenkEdges.minimumY;
+
+      if (overlap <= 0) {
+        return;
+      }
+      const correction = overlap + 0.1;
+
+      if (state.draggedLogo === alex) {
+        alex.y -= correction;
+      } else if (state.draggedLogo === schenk) {
+        schenk.y += correction;
+      } else {
+        alex.y -= correction / 2;
+        schenk.y += correction / 2;
+      }
+      constrainLogoToWindow(alex, inset);
+      constrainLogoToWindow(schenk, inset);
+    }
+  }
+
+  // An unsupported mark always regains downward motion; it cannot remain perched in open space.
+  function applyGravityWeight(logo, elapsed, inset) {
+    if (logo === state.draggedLogo) {
+      return;
+    }
+    const floorY = getGravityFloorY(logo, inset);
+    const isOnFloor = logo.y >= floorY - 0.1;
+    const hasCurrentLogoSupport = logos.some((other) => {
+      if (other === logo) {
+        return false;
+      }
+      const collision = getLogoCollision(logo, other);
+
+      if (!collision) {
+        return false;
+      }
+      return getGravitySupport(
+        logo,
+        other,
+        collision.normalY,
+        collision.contactX,
+        collision.contactY,
+      )?.upper === logo;
+    });
+
+    if (!isOnFloor && !hasCurrentLogoSupport) {
+      logo.velocityY = Math.max(logo.velocityY, CONFIG.gravityUnsupportedFallSpeed);
+      logo.angularVelocity += -logo.angle * Math.min(1, elapsed * 2.5);
+    }
   }
 
   // Advances one logo within its measured window boundaries.
@@ -1794,6 +2884,77 @@
     logo.y = vertical.position;
     logo.velocityX = horizontal.velocity;
     logo.velocityY = vertical.velocity;
+    applyWallSpin(logo, horizontal.collided, vertical.collided);
+  }
+
+  // Lets gravity pull a released mark to the floor without any autonomous cruising force.
+  function advanceGravityLogo(logo, elapsed, inset) {
+    logo.velocityY += CONFIG.gravityAcceleration * elapsed;
+    logo.velocityX *= Math.exp(-CONFIG.gravityFloorFriction * elapsed * 0.3);
+    const previousVelocityX = logo.velocityX;
+    const bounds = getGravityBounds(logo, inset);
+    const horizontal = advanceAxis(
+      logo.x,
+      logo.velocityX,
+      elapsed,
+      bounds.minimumX,
+      bounds.maximumX,
+    );
+
+    logo.x = horizontal.position;
+    logo.velocityX = horizontal.velocity;
+    if (Math.sign(horizontal.velocity) !== Math.sign(previousVelocityX)) {
+      logo.velocityX *= CONFIG.gravityWallRestitution;
+    }
+    applyWallSpin(logo, horizontal.collided, false);
+    if (horizontal.collided) {
+      logo.velocityY *= Math.exp(-CONFIG.gravityWallFriction * elapsed);
+    }
+    logo.y += logo.velocityY * elapsed;
+    if (logo.y < bounds.minimumY) {
+      logo.y = bounds.minimumY;
+      logo.velocityY = Math.abs(logo.velocityY) * CONFIG.gravityWallRestitution;
+      applyWallSpin(logo, false, true);
+    } else if (logo.y >= bounds.maximumY) {
+      logo.y = bounds.maximumY;
+      logo.gravitySupported = true;
+      logo.velocityX *= Math.exp(-CONFIG.gravityFloorFriction * elapsed);
+      logo.velocityY = -Math.abs(logo.velocityY) * CONFIG.gravityFloorRestitution;
+      // The floor is a hard stop for rotation: a settled wordmark must never pinwheel.
+      logo.angularVelocity = 0;
+      if (Math.abs(logo.velocityY) < CONFIG.gravitySettleSpeed) {
+        logo.velocityY = 0;
+      }
+      if (Math.abs(logo.velocityX) < CONFIG.gravitySettleSpeed * 0.12) {
+        logo.velocityX = 0;
+      }
+    }
+  }
+
+  // Applies collision-driven spin, then either restores level drift or lets gravity settle the angle.
+  function advanceLogoRotation(logo, elapsed) {
+    if (state.gravityEnabled) {
+      logo.angle += logo.angularVelocity * elapsed;
+      logo.angularVelocity *= Math.exp(-CONFIG.gravityAngularDamping * elapsed);
+      if (Math.abs(logo.angularVelocity) < 0.05) {
+        logo.angularVelocity = 0;
+      }
+      return;
+    }
+    logo.angularVelocity += -logo.angle * CONFIG.floatRotationReturnStrength * elapsed;
+    logo.angularVelocity *= Math.exp(-CONFIG.floatAngularDamping * elapsed);
+    logo.angle += logo.angularVelocity * elapsed;
+    if (logo.angle > CONFIG.floatRotationLimit) {
+      logo.angle = CONFIG.floatRotationLimit;
+      logo.angularVelocity = Math.min(0, logo.angularVelocity) * 0.25;
+    } else if (logo.angle < -CONFIG.floatRotationLimit) {
+      logo.angle = -CONFIG.floatRotationLimit;
+      logo.angularVelocity = Math.max(0, logo.angularVelocity) * 0.25;
+    }
+    if (Math.abs(logo.angle) < 0.01 && Math.abs(logo.angularVelocity) < 0.05) {
+      logo.angle = 0;
+      logo.angularVelocity = 0;
+    }
   }
 
   // Settles a thrown logo from its swipe speed back to its configured speed.
@@ -1856,17 +3017,25 @@
       directionY = awayY;
     }
     const magnitude = Math.hypot(directionX, directionY) || 1;
+    const impactScale = state.gravityEnabled
+      ? CONFIG.impactSpeedScale
+      : CONFIG.floatingDragImpactSpeedScale;
+    const minimumImpactSpeed = state.gravityEnabled
+      ? CONFIG.minimumMomentumSpeed
+      : CONFIG.floatingDragImpactMinimumSpeed;
     const impactSpeed = clamp(
-      Math.hypot(state.dragVelocityX, state.dragVelocityY) * CONFIG.impactSpeedScale,
-      CONFIG.minimumMomentumSpeed,
+      Math.hypot(state.dragVelocityX, state.dragVelocityY) * impactScale,
+      minimumImpactSpeed,
       CONFIG.throwMaximumSpeed,
     );
 
     other.velocityX = (directionX / magnitude) * impactSpeed;
     other.velocityY = (directionY / magnitude) * impactSpeed;
-    other.throwDuration = CONFIG.impactRecoveryDuration;
-    other.throwRecoveryDuration = CONFIG.impactRecoveryDuration;
-    other.throwSpeed = impactSpeed;
+    if (!state.gravityEnabled) {
+      other.throwDuration = CONFIG.impactRecoveryDuration;
+      other.throwRecoveryDuration = CONFIG.impactRecoveryDuration;
+      other.throwSpeed = impactSpeed;
+    }
     dragged.velocityX = (-directionX / magnitude) * dragged.speed;
     dragged.velocityY = (-directionY / magnitude) * dragged.speed;
   }
@@ -1883,55 +3052,74 @@
     logo.throwSpeed = clamp(speed, CONFIG.minimumMomentumSpeed, CONFIG.throwMaximumSpeed);
   }
 
-  // Separates two logos and applies an equal-mass elastic impulse along their contact side.
-  function resolveCollision(first, second, inset) {
-    if (!overlaps(first, second)) {
+  // Converts an off-center impact into opposing angular motion around each logo's center.
+  function applyCollisionSpin(first, second, contactX, contactY, normalX, normalY, impulse) {
+    if (impulse <= 0) {
       return;
     }
-    const overlapX = Math.min(first.x + first.width, second.x + second.width)
-      - Math.max(first.x, second.x);
-    const overlapY = Math.min(first.y + first.height, second.y + second.height)
-      - Math.max(first.y, second.y);
-    const firstCenterX = first.x + (first.width / 2);
-    const secondCenterX = second.x + (second.width / 2);
-    const firstCenterY = first.y + (first.height / 2);
-    const secondCenterY = second.y + (second.height / 2);
+    const getLever = (logo) => {
+      const offsetX = (contactX - (logo.x + (logo.width / 2))) / Math.max(logo.width, 1);
+      const offsetY = (contactY - (logo.y + (logo.height / 2))) / Math.max(logo.height, 1);
+
+      return (offsetX * normalY) - (offsetY * normalX);
+    };
+    const firstSpin = getLever(first) * impulse * CONFIG.rotationImpactScale;
+    const secondSpin = getLever(second) * impulse * CONFIG.rotationImpactScale;
+
+    first.angularVelocity = clamp(
+      first.angularVelocity - firstSpin,
+      -CONFIG.floatMaximumAngularVelocity,
+      CONFIG.floatMaximumAngularVelocity,
+    );
+    second.angularVelocity = clamp(
+      second.angularVelocity + secondSpin,
+      -CONFIG.floatMaximumAngularVelocity,
+      CONFIG.floatMaximumAngularVelocity,
+    );
+  }
+
+  // Separates two logos and applies an equal-mass elastic impulse along their contact side.
+  function resolveCollision(first, second, inset) {
+    const collision = getLogoCollision(first, second);
+
+    if (!collision) {
+      return;
+    }
+    const { contactX, contactY, normalX, normalY, overlap } = collision;
+    const firstBounds = state.gravityEnabled
+      ? getGravityBounds(first, inset)
+      : { maximumX: first.maximumX, maximumY: first.maximumY, minimumX: inset, minimumY: inset };
+    const secondBounds = state.gravityEnabled
+      ? getGravityBounds(second, inset)
+      : { maximumX: second.maximumX, maximumY: second.maximumY, minimumX: inset, minimumY: inset };
 
     if (state.draggedLogo === first || state.draggedLogo === second) {
       const dragged = state.draggedLogo;
       const other = dragged === first ? second : first;
 
       redirectDragCollision(dragged, other);
+      const direction = dragged === first ? 1 : -1;
+      const otherBounds = other === first ? firstBounds : secondBounds;
 
-      if (overlapX < overlapY) {
-        other.x = clamp(
-          dragged.x + (other.x < dragged.x ? -other.width : dragged.width),
-          inset,
-          other.maximumX,
-        );
-      } else {
-        other.y = clamp(
-          dragged.y + (other.y < dragged.y ? -other.height : dragged.height),
-          inset,
-          other.maximumY,
-        );
-      }
+      other.x = clamp(
+        other.x + (normalX * overlap * direction),
+        otherBounds.minimumX,
+        otherBounds.maximumX,
+      );
+      other.y = clamp(
+        other.y + (normalY * overlap * direction),
+        otherBounds.minimumY,
+        otherBounds.maximumY,
+      );
       return;
     }
 
-    const horizontalContact = overlapX < overlapY;
-    const normalX = horizontalContact
-      ? (firstCenterX <= secondCenterX ? 1 : -1)
-      : 0;
-    const normalY = horizontalContact
-      ? 0
-      : (firstCenterY <= secondCenterY ? 1 : -1);
-    const separation = ((horizontalContact ? overlapX : overlapY) / 2) + 0.1;
+    const separation = (overlap / 2) + 0.05;
 
-    first.x = clamp(first.x - (normalX * separation), inset, first.maximumX);
-    first.y = clamp(first.y - (normalY * separation), inset, first.maximumY);
-    second.x = clamp(second.x + (normalX * separation), inset, second.maximumX);
-    second.y = clamp(second.y + (normalY * separation), inset, second.maximumY);
+    first.x = clamp(first.x - (normalX * separation), firstBounds.minimumX, firstBounds.maximumX);
+    first.y = clamp(first.y - (normalY * separation), firstBounds.minimumY, firstBounds.maximumY);
+    second.x = clamp(second.x + (normalX * separation), secondBounds.minimumX, secondBounds.maximumX);
+    second.y = clamp(second.y + (normalY * separation), secondBounds.minimumY, secondBounds.maximumY);
 
     const relativeX = first.velocityX - second.velocityX;
     const relativeY = first.velocityY - second.velocityY;
@@ -1939,19 +3127,42 @@
     let collisionImpulse = 0;
 
     if (incomingSpeed > 0) {
-      collisionImpulse = ((1 + CONFIG.collisionRestitution) * incomingSpeed) / 2;
+      const restitution = state.gravityEnabled
+        ? CONFIG.gravityCollisionRestitution
+        : CONFIG.collisionRestitution;
+
+      collisionImpulse = ((1 + restitution) * incomingSpeed) / 2;
 
       first.velocityX -= collisionImpulse * normalX;
       first.velocityY -= collisionImpulse * normalY;
       second.velocityX += collisionImpulse * normalX;
       second.velocityY += collisionImpulse * normalY;
     }
+    if (state.gravityEnabled) {
+      const tangentX = -normalY;
+      const tangentY = normalX;
+      const tangentialSpeed = (relativeX * tangentX) + (relativeY * tangentY);
+      const frictionLimit = Math.max(
+        collisionImpulse * CONFIG.gravitySurfaceFriction,
+        CONFIG.gravityUnsupportedFallSpeed * 0.5,
+      );
+      const frictionImpulse = clamp(
+        tangentialSpeed / 2,
+        -frictionLimit,
+        frictionLimit,
+      );
+
+      first.velocityX -= frictionImpulse * tangentX;
+      first.velocityY -= frictionImpulse * tangentY;
+      second.velocityX += frictionImpulse * tangentX;
+      second.velocityY += frictionImpulse * tangentY;
+    }
     const outgoingSpeed = ((second.velocityX - first.velocityX) * normalX)
       + ((second.velocityY - first.velocityY) * normalY);
     const minimumOutgoingSpeed = Math.min(first.speed, second.speed)
       * CONFIG.collisionSeparationSpeedScale;
 
-    if (outgoingSpeed < minimumOutgoingSpeed) {
+    if (!state.gravityEnabled && outgoingSpeed < minimumOutgoingSpeed) {
       const separationImpulse = (minimumOutgoingSpeed - outgoingSpeed) / 2;
 
       first.velocityX -= separationImpulse * normalX;
@@ -1961,6 +3172,36 @@
       collisionImpulse += separationImpulse;
     }
     if (collisionImpulse > 0) {
+      if (!state.gravityEnabled || collisionImpulse >= CONFIG.gravitySpinMinimumImpulse) {
+        applyCollisionSpin(
+          first,
+          second,
+          contactX,
+          contactY,
+          normalX,
+          normalY,
+          collisionImpulse,
+        );
+      }
+    }
+    const gravitySupport = state.gravityEnabled
+      ? getGravitySupport(first, second, normalY, contactX, contactY)
+      : null;
+
+    if (gravitySupport && incomingSpeed >= 0
+      && incomingSpeed <= CONFIG.gravityContactSettleSpeed) {
+      const { upper, lower } = gravitySupport;
+
+      upper.velocityY = Math.min(0, upper.velocityY);
+      upper.velocityX *= 0.88;
+      upper.angularVelocity = 0;
+      upper.gravitySupported = true;
+      if (lower.y >= getGravityFloorY(lower, inset) - 0.5) {
+        lower.velocityY = 0;
+        lower.angularVelocity = 0;
+      }
+    }
+    if (collisionImpulse > 0 && !state.gravityEnabled) {
       preserveCollisionMomentum(first);
       preserveCollisionMomentum(second);
     }
@@ -1968,9 +3209,11 @@
 
   // Resolves every unique pair of logo collisions.
   function resolveCollisions(inset) {
-    logos.forEach((first, index) => {
-      logos.slice(index + 1).forEach((second) => resolveCollision(first, second, inset));
-    });
+    for (let iteration = 0; iteration < CONFIG.collisionIterations; iteration += 1) {
+      logos.forEach((first, index) => {
+        logos.slice(index + 1).forEach((second) => resolveCollision(first, second, inset));
+      });
+    }
   }
 
   // Restores a logo's steady cruising speed after an ordinary collision.
@@ -2081,12 +3324,33 @@
     state.draggedLogo = null;
     state.dragPointerId = null;
     state.dragHasMoved = false;
+    state.dragAngle = logo.angle;
     state.dragMovementX = 0;
     state.dragMovementY = 0;
     logo.element.classList.remove(CLASSES.dragging);
     if (pointerId !== null && logo.element.hasPointerCapture?.(pointerId)) {
       logo.element.releasePointerCapture?.(pointerId);
     }
+  }
+
+  function isPointerOutsideViewport(event) {
+    return event.clientX < 0
+      || event.clientY < 0
+      || event.clientX > window.innerWidth
+      || event.clientY > window.innerHeight;
+  }
+
+  // Leaving the viewport ends the grab cleanly rather than letting a captured pointer fling a logo.
+  function releaseLogoOutsideViewport(logo) {
+    if (state.gravityEnabled && state.matterEngine) {
+      cancelRigidDrag(logo);
+    } else {
+      logo.velocityX = 0;
+      logo.velocityY = 0;
+      logo.angularVelocity = 0;
+    }
+    releaseLogoDrag(logo);
+    state.dragSamples = [];
   }
 
   // Starts direct pointer control while preserving the pointer's grab offset.
@@ -2108,9 +3372,18 @@
     state.dragVelocityX = 0;
     state.dragVelocityY = 0;
     state.dragSamples = [];
+    const body = state.gravityEnabled && state.matterEngine
+      ? state.matterBodies.get(logo)
+      : null;
+
+    // Snapshot the rendered rigid-body angle at pickup: a grab never levels a tilted logo.
+    state.dragAngle = body ? body.angle * (180 / Math.PI) : logo.angle;
     recordDragSample(event);
     logo.element.classList.add(CLASSES.dragging);
     logo.element.setPointerCapture?.(event.pointerId);
+    if (state.gravityEnabled && state.matterEngine) {
+      startRigidDrag(logo, event);
+    }
   }
 
   // Moves the selected logo directly and applies any resulting collision response.
@@ -2118,12 +3391,39 @@
     if (state.draggedLogo !== logo || state.dragPointerId !== event.pointerId) {
       return;
     }
+    if (isPointerOutsideViewport(event)) {
+      releaseLogoOutsideViewport(logo);
+      return;
+    }
+    if (state.gravityEnabled && state.matterEngine) {
+      event.preventDefault();
+      state.dragMovementX = event.clientX - state.dragStartX;
+      state.dragMovementY = event.clientY - state.dragStartY;
+      recordDragSample(event);
+      updateDragGestureVelocity();
+      if (Math.hypot(event.clientX - state.dragStartX, event.clientY - state.dragStartY)
+        > CONFIG.clickMovementThreshold) {
+        state.dragHasMoved = true;
+      }
+      moveRigidDrag(event);
+      return;
+    }
     const inset = getInset();
-    const nextX = clamp(event.clientX - state.dragOffsetX, inset, logo.maximumX);
-    const nextY = clamp(event.clientY - state.dragOffsetY, inset, logo.maximumY);
+    const bounds = state.gravityEnabled
+      ? getGravityBounds(logo, inset)
+      : {
+        maximumX: logo.maximumX,
+        maximumY: logo.maximumY,
+        minimumX: inset,
+        minimumY: inset,
+      };
+    const nextX = clamp(event.clientX - state.dragOffsetX, bounds.minimumX, bounds.maximumX);
+    const nextY = clamp(event.clientY - state.dragOffsetY, bounds.minimumY, bounds.maximumY);
     const other = logos.find((candidate) => candidate !== logo);
     const collisionProgress = other
-      ? getDragCollisionProgress(logo, other, nextX, nextY)
+      ? (state.gravityEnabled
+        ? getGravityDragCollisionProgress(logo, other, nextX, nextY)
+        : getDragCollisionProgress(logo, other, nextX, nextY))
       : null;
     const movementX = nextX - logo.x;
     const movementY = nextY - logo.y;
@@ -2140,13 +3440,21 @@
     if (collisionProgress === null) {
       logo.x = nextX;
       logo.y = nextY;
+    } else if (state.gravityEnabled) {
+      logo.x += movementX * collisionProgress;
+      logo.y += movementY * collisionProgress;
+      redirectDragCollision(logo, other);
     } else {
       logo.x += movementX * collisionProgress;
       logo.y += movementY * collisionProgress;
       pushLogoPair(logo, other, movementX * (1 - collisionProgress), movementY * (1 - collisionProgress));
       redirectDragCollision(logo, other);
     }
+    logo.angle = state.dragAngle;
+    logo.angularVelocity = 0;
     resolveCollisions(inset);
+    logos.forEach((candidate) => constrainLogoToWindow(candidate, inset));
+    enforceLogoOrder(inset);
     renderLogos();
   }
 
@@ -2162,15 +3470,19 @@
       state.dragHasMoved = true;
     }
     const isClick = !state.dragHasMoved;
+    const useRigidPhysics = state.gravityEnabled && state.matterEngine;
+    const pointerType = state.dragPointerType;
 
     releaseLogoDrag(logo);
+    if (useRigidPhysics) {
+      finishRigidDrag(logo, pointerType === "touch");
+      state.dragSamples = [];
+      return;
+    }
     if (isClick) {
-      const velocity = getRandomVelocity(getLogoSpeed(logo));
-
-      logo.velocityX = velocity.velocityX;
-      logo.velocityY = velocity.velocityY;
-      logo.throwDuration = 0;
-      logo.throwRecoveryDuration = 0;
+      logo.velocityX = 0;
+      logo.velocityY = 0;
+      logo.angularVelocity = 0;
     } else {
       throwLogo(logo, state.dragPointerType === "touch");
     }
@@ -2201,14 +3513,28 @@
 
     logo.velocityX = (state.dragVelocityX / swipeSpeed) * speed;
     logo.velocityY = (state.dragVelocityY / swipeSpeed) * speed;
-    logo.throwDuration = recoveryDuration;
-    logo.throwRecoveryDuration = recoveryDuration;
-    logo.throwSpeed = speed;
+    const grabOffsetX = (state.dragOffsetX - (logo.width / 2)) / Math.max(logo.width, 1);
+    const grabOffsetY = (state.dragOffsetY - (logo.height / 2)) / Math.max(logo.height, 1);
+
+    logo.angularVelocity += ((grabOffsetX * logo.velocityY) - (grabOffsetY * logo.velocityX))
+      * CONFIG.rotationThrowScale;
+    if (!state.gravityEnabled) {
+      logo.throwDuration = recoveryDuration;
+      logo.throwRecoveryDuration = recoveryDuration;
+      logo.throwSpeed = speed;
+    }
   }
 
   // Ends an interrupted drag without treating it as a deliberate throw.
   function handleLogoPointerCancel(event, logo) {
     if (state.draggedLogo === logo && state.dragPointerId === event.pointerId) {
+      if (state.gravityEnabled && state.matterEngine) {
+        cancelRigidDrag(logo);
+      } else {
+        logo.velocityX = 0;
+        logo.velocityY = 0;
+        logo.angularVelocity = 0;
+      }
       releaseLogoDrag(logo);
       state.dragSamples = [];
     }
@@ -2224,17 +3550,57 @@
       : 0;
     const inset = getInset();
 
+    if (state.gravityEnabled && state.matterEngine) {
+      advanceRigidBodyPhysics(elapsed);
+      state.lastTimestamp = timestamp;
+      renderLogos();
+      state.frame = window.requestAnimationFrame(animate);
+      return;
+    }
+    if (state.gravityEnabled) {
+      logos.forEach((logo) => {
+        logo.gravitySupported = false;
+      });
+    }
     logos.forEach((logo) => {
       if (logo !== state.draggedLogo) {
-        advanceLogo(logo, elapsed, inset);
+        if (state.gravityEnabled) {
+          advanceGravityLogo(logo, elapsed, inset);
+        } else {
+          advanceLogo(logo, elapsed, inset);
+        }
       }
     });
     resolveCollisions(inset);
+    enforceLogoOrder(inset);
+    if (state.gravityEnabled) {
+      logos.forEach((logo) => constrainGravityLogoToFloor(logo, inset));
+      logos.forEach((logo) => applyGravityWeight(logo, elapsed, inset));
+    }
     logos.forEach((logo) => {
       if (logo !== state.draggedLogo) {
-        maintainLogoCruise(logo);
+        if (!state.gravityEnabled) {
+          maintainLogoCruise(logo);
+        }
+        advanceLogoRotation(logo, elapsed);
       }
     });
+    if (state.draggedLogo) {
+      state.draggedLogo.angle = state.dragAngle;
+      state.draggedLogo.angularVelocity = 0;
+    }
+    if (state.gravityEnabled) {
+      logos.forEach((logo) => constrainGravityLogoToFloor(logo, inset));
+    }
+    logos.forEach((logo) => constrainLogoToWindow(logo, inset));
+    enforceLogoOrder(inset);
+    if (!state.gravityEnabled) {
+      logos.forEach((logo) => {
+        if (logo !== state.draggedLogo) {
+          maintainLogoCruise(logo);
+        }
+      });
+    }
     state.lastTimestamp = timestamp;
     renderLogos();
     state.frame = window.requestAnimationFrame(animate);
@@ -2316,6 +3682,14 @@
       button.addEventListener("focusin", handleNavigationFocusIn);
       button.addEventListener("focusout", handleNavigationFocusOut);
     });
+    if (gravityToggle) {
+      gravityToggle.addEventListener("pointerdown", handleGravityTogglePointerDown);
+      gravityToggle.addEventListener("pointermove", handleGravityTogglePointerMove);
+      gravityToggle.addEventListener("pointerup", (event) => releaseGravityTogglePointer(event, true));
+      gravityToggle.addEventListener("pointercancel", (event) => releaseGravityTogglePointer(event, false));
+      gravityToggle.addEventListener("lostpointercapture", (event) => releaseGravityTogglePointer(event, false));
+      gravityToggle.addEventListener("click", handleGravityToggleClick);
+    }
     logos.forEach((logo) => {
       const image = logo.element.querySelector(SELECTORS.image);
 
