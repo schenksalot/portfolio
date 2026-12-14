@@ -777,6 +777,29 @@
     animateGlass(state.expandedButton, false);
   }
 
+  // Returns the unique four-corner character assigned to each navigation button.
+  function getNavigationPolygonProfile(button) {
+    const profiles = {
+      work: {
+        points: [[0.3, 5.4], [99.5, 0.2], [98.4, 95.9], [1.4, 101.4]],
+        dynamicOffsets: [[-0.5, 1.2], [0.4, -1.5], [-0.9, -1.8], [1.1, 1]],
+        fallbackPoints: [[-2.8, 7.6], [101.6, -2.4], [99.8, 94.2], [0.6, 103.4]],
+      },
+      about: {
+        points: [[1.8, 0.4], [100.5, 6.4], [97.6, 98.2], [-0.8, 101.4]],
+        dynamicOffsets: [[1, -1.4], [1.4, 1.3], [-1.2, -0.8], [-1.4, 1.6]],
+        fallbackPoints: [[2.6, -2.8], [103.2, 8.2], [96.4, 99.6], [-2, 104.2]],
+      },
+      contact: {
+        points: [[-0.4, 4.8], [98.8, -1.5], [101.5, 101.2], [2.4, 96.5]],
+        dynamicOffsets: [[-1.3, 0.7], [-0.8, -1.7], [1.6, 1.4], [1.1, -1.1]],
+        fallbackPoints: [[-3.6, 6.2], [100.6, -3.4], [103.2, 103.6], [0.8, 94.4]],
+      },
+    };
+
+    return profiles[button.dataset.page] || profiles.work;
+  }
+
   // Maps the full button plane onto its live four-point polygon.
   function updateNavigationLabelTransform(button, points, bounds) {
     const [topLeft, topRight, bottomRight, bottomLeft] = points.map((point) => [
@@ -834,6 +857,7 @@
   function updateNavigationPolygonFromPosition(button, x, y) {
     const polygon = button.querySelector(".navigation-button-preview");
     const bounds = button.getBoundingClientRect();
+    const profile = getNavigationPolygonProfile(button);
 
     if (!polygon || bounds.width === 0 || bounds.height === 0) {
       return;
@@ -852,20 +876,20 @@
     const rightHeightSkew = -responseX * 1.25;
     const points = [
       [
-        depth + shiftX + topWidthSkew,
-        depth + shiftY + leftHeightSkew,
+        depth + shiftX + topWidthSkew + profile.dynamicOffsets[0][0],
+        depth + shiftY + leftHeightSkew + profile.dynamicOffsets[0][1],
       ],
       [
-        100 - depth + shiftX - topWidthSkew,
-        depth + shiftY + rightHeightSkew,
+        100 - depth + shiftX - topWidthSkew + profile.dynamicOffsets[1][0],
+        depth + shiftY + rightHeightSkew + profile.dynamicOffsets[1][1],
       ],
       [
-        100 - depth + shiftX - bottomWidthSkew,
-        100 - depth + shiftY - rightHeightSkew,
+        100 - depth + shiftX - bottomWidthSkew + profile.dynamicOffsets[2][0],
+        100 - depth + shiftY - rightHeightSkew + profile.dynamicOffsets[2][1],
       ],
       [
-        depth + shiftX + bottomWidthSkew,
-        100 - depth + shiftY - leftHeightSkew,
+        depth + shiftX + bottomWidthSkew + profile.dynamicOffsets[3][0],
+        100 - depth + shiftY - leftHeightSkew + profile.dynamicOffsets[3][1],
       ],
     ];
 
@@ -895,12 +919,7 @@
   function updateNavigationFallbackPolygon(button) {
     const polygon = button.querySelector(".navigation-button-preview");
     const bounds = button.getBoundingClientRect();
-    const points = [
-      [-2.4, -1.4],
-      [102, 1.2],
-      [101.2, 103.8],
-      [-0.8, 96.4],
-    ];
+    const points = getNavigationPolygonProfile(button).fallbackPoints;
 
     if (!polygon || bounds.width === 0 || bounds.height === 0) {
       return;
@@ -994,7 +1013,12 @@
   function resetNavigationPolygon(button) {
     const polygon = button.querySelector(".navigation-button-preview");
 
-    polygon?.setAttribute("points", "0.3,5.4 99.5,0.2 98.4,95.9 1.4,101.4");
+    const points = getNavigationPolygonProfile(button).points;
+
+    polygon?.setAttribute(
+      "points",
+      points.map((point) => point.map(formatCoordinate).join(",")).join(" "),
+    );
     button.style.removeProperty("--navigation-label-transform");
   }
 
@@ -1011,7 +1035,7 @@
       (first, second) => first.getBoundingClientRect().left - second.getBoundingClientRect().left,
     );
     const buttonIndex = orderedButtons.indexOf(button);
-    const coverOverlap = isVertical ? 8 : 24;
+    const coverOverlap = isVertical ? 16 : 40;
     const topCoverOverlap = isVertical
       ? (buttonIndex > 0 ? coverOverlap : 0)
       : coverOverlap / 2;
