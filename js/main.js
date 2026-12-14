@@ -848,8 +848,8 @@
     const shiftY = responseY * 1.2;
     const topWidthSkew = responseY * 0.85;
     const bottomWidthSkew = -responseY * 0.4;
-    const leftHeightSkew = responseX * 0.75;
-    const rightHeightSkew = -responseX * 0.35;
+    const leftHeightSkew = responseX * 2.8;
+    const rightHeightSkew = -responseX * 1.25;
     const points = [
       [
         depth + shiftX + topWidthSkew,
@@ -994,7 +994,7 @@
   function resetNavigationPolygon(button) {
     const polygon = button.querySelector(".navigation-button-preview");
 
-    polygon?.setAttribute("points", "0.8,1.4 99.1,0.6 98.4,98.2 1.5,99.6");
+    polygon?.setAttribute("points", "0.3,5.4 99.5,0.2 98.4,95.9 1.4,101.4");
     button.style.removeProperty("--navigation-label-transform");
   }
 

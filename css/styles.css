@@ -215,6 +215,10 @@ body {
   font-variant-emoji: text;
 }
 
+.navigation-button-back-icon {
+  display: none;
+}
+
 .navigation-button[data-page="work"] {
   --navigation-button-color: #ffb300;
 }
@@ -359,6 +363,24 @@ body {
   .navigation-button-label {
     font-size: var(--nav-button-font-size-wide);
     font-size: var(--navigation-fitted-font-size, 62cqh);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .navigation-button-back-text {
+    display: none;
+  }
+
+  .navigation-button-back-icon {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+    overflow: visible;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+    stroke-width: 10;
   }
 }
 
