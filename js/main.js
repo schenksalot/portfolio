@@ -56,7 +56,7 @@
     glassExpansion: ".glass-expansion",
     logo: ".bouncing-logo",
     navigation: ".site-navigation",
-    navigationButton: ".site-navigation button",
+    navigationButton: ".site-navigation .navigation-button",
     workPage: ".work-page",
     workProject: ".work-project",
     workStudy: ".work-study",
@@ -158,9 +158,23 @@
     return reducedMotionQuery.matches;
   }
 
+  // Prevents focus created by a touch tap from acting like a persistent hover state.
+  function supportsNavigationHover() {
+    return Boolean(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  }
+
   // Fits every label inside its button after layout or font metrics change.
   function fitNavigationLabels() {
     let fittedFontSize = Number.POSITIVE_INFINITY;
+    const labelWeightOverrides = navigationButtons.map((button) => {
+      const label = button.querySelector(".navigation-button-label");
+
+      if (!label) {
+        return null;
+      }
+      label.style.setProperty("font-weight", "800");
+      return label;
+    });
     const measurements = navigationButtons.map((button) => {
       const label = button.querySelector(".navigation-button-label");
 
@@ -187,6 +201,8 @@
       }
       return { button, fontSize };
     });
+
+    labelWeightOverrides.forEach((label) => label?.style.removeProperty("font-weight"));
 
     if (!Number.isFinite(fittedFontSize)) {
       return;
@@ -955,12 +971,20 @@
     window.addEventListener("deviceorientation", handleNavigationOrientation, { passive: true });
   }
 
-  // Reveals one navigation button's color and shape, then pauses the logos.
-  function setNavigationPreview(button, pointer) {
+  // Restores the rectangular button face after a prior tilted interaction.
+  function resetNavigationPolygon(button) {
+    const polygon = button.querySelector(".navigation-button-preview");
+
+    polygon?.setAttribute("points", "0,0 100,0 100,100 0,100");
+    button.style.removeProperty("--navigation-label-transform");
+  }
+
+  // Reveals one navigation button's color, without changing its rectangular face.
+  function setNavigationPreview(button) {
     if (!button) {
       return;
     }
-    updateNavigationPolygon(button, pointer);
+    resetNavigationPolygon(button);
     state.previewButton = button;
     navigationButtons.forEach((navigationButton) => {
       navigationButton.classList.toggle(CLASSES.preview, navigationButton === button);
@@ -975,31 +999,16 @@
     state.previewButton = null;
     navigationButtons.forEach((navigationButton) => {
       navigationButton.classList.remove(CLASSES.preview);
-      navigationButton.style.removeProperty("--navigation-label-transform");
+      resetNavigationPolygon(navigationButton);
     });
     window.requestAnimationFrame(fitNavigationLabels);
     start();
   }
 
-  // Lets a first touch use the same preview state as a mouse hover.
-  function handleNavigationPointerDown(event) {
-    if (event.pointerType === "touch") {
-      setNavigationPreview(event.currentTarget, event);
-      void enableNavigationTilt(event.currentTarget);
-    }
-  }
-
   // Previews a button for mouse, pen, and keyboard visitors.
   function handleNavigationPointerEnter(event) {
     if (event.pointerType !== "touch") {
-      setNavigationPreview(event.currentTarget, event);
-    }
-  }
-
-  // Continuously reorients the preview away from the mouse position.
-  function handleNavigationPointerMove(event) {
-    if (event.pointerType !== "touch") {
-      updateNavigationPolygon(event.currentTarget, event);
+      setNavigationPreview(event.currentTarget);
     }
   }
 
@@ -1012,12 +1021,14 @@
 
   // Keeps the preview available while navigating the controls by keyboard.
   function handleNavigationFocusIn(event) {
-    setNavigationPreview(event.currentTarget);
+    if (supportsNavigationHover()) {
+      setNavigationPreview(event.currentTarget);
+    }
   }
 
   // Removes a keyboard preview only after focus has left the entire navigation.
   function handleNavigationFocusOut(event) {
-    if (!siteNavigation?.contains(event.relatedTarget)) {
+    if (supportsNavigationHover() && !siteNavigation?.contains(event.relatedTarget)) {
       clearNavigationPreview();
     }
   }
@@ -1744,9 +1755,7 @@
       window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
     }
     navigationButtons.forEach((button) => {
-      button.addEventListener("pointerdown", handleNavigationPointerDown);
       button.addEventListener("pointerenter", handleNavigationPointerEnter);
-      button.addEventListener("pointermove", handleNavigationPointerMove);
       button.addEventListener("pointerleave", handleNavigationPointerLeave);
       button.addEventListener("focusin", handleNavigationFocusIn);
       button.addEventListener("focusout", handleNavigationFocusOut);

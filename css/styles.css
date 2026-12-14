@@ -117,7 +117,7 @@ body {
   transform: translate3d(var(--nav-center-offset), var(--nav-center-offset), var(--zero));
 }
 
-.site-navigation button {
+.navigation-button {
   position: relative;
   display: grid;
   place-items: center;
@@ -191,40 +191,61 @@ body {
   letter-spacing: 0.035em;
 }
 
-.site-navigation button[data-page="work"] {
+.navigation-button[data-page="work"] {
   --navigation-button-color: #ffb300;
 }
 
-.site-navigation button[data-page="about"] {
+.navigation-button[data-page="about"] {
   --navigation-button-color: rgb(255 70 0);
 }
 
-.site-navigation button[data-page="contact"] {
+.navigation-button[data-page="contact"] {
   --navigation-button-color: rgb(0 132 255);
 }
 
-.site-navigation button:is(.is-preview, :hover, :focus-visible) .navigation-button-base {
+.navigation-button:is(.is-preview, :focus-visible) .navigation-button-base {
   opacity: var(--zero);
 }
 
-.site-navigation button:is(.is-preview, :hover, :focus-visible) .navigation-button-preview {
+.navigation-button:is(.is-preview, :focus-visible) .navigation-button-preview {
   opacity: 1;
 }
 
-.site-navigation button:is(.is-preview, :hover, :focus-visible) .navigation-button-label {
+.navigation-button:is(.is-preview, :focus-visible) .navigation-button-label {
   font-weight: var(--nav-font-weight-hover);
 }
 
-.site-navigation button:is(.is-preview, :hover, :focus-visible) {
+.navigation-button:is(.is-preview, :focus-visible) {
   --nav-button-outline-width: var(--nav-button-outline-width-hover);
   font-weight: var(--nav-font-weight-hover);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-.site-navigation button:focus-visible {
+.navigation-button:focus-visible {
   outline: var(--focus-outline-width) solid var(--color-ink);
   outline-offset: var(--focus-outline-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .navigation-button:hover .navigation-button-base {
+    opacity: var(--zero);
+  }
+
+  .navigation-button:hover .navigation-button-preview {
+    opacity: 1;
+  }
+
+  .navigation-button:hover .navigation-button-label {
+    font-weight: var(--nav-font-weight-hover);
+  }
+
+  .navigation-button:hover {
+    --nav-button-outline-width: var(--nav-button-outline-width-hover);
+    font-weight: var(--nav-font-weight-hover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (orientation: landscape) and (min-width: 35rem) {
@@ -233,7 +254,7 @@ body {
     width: min(78vw, 60rem);
   }
 
-  .site-navigation button {
+  .navigation-button {
     block-size: var(--nav-button-block-size-wide);
   }
 
