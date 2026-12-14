@@ -54,6 +54,7 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
@@ -208,6 +209,10 @@ body {
 
 .navigation-button-back {
   display: none;
+  font-family: var(--font-body);
+  font-style: normal;
+  font-synthesis: none;
+  font-variant-emoji: text;
 }
 
 .navigation-button[data-page="work"] {
@@ -296,6 +301,12 @@ body {
   display: none;
 }
 
+/* The returning face stays solid until it has contracted to the liquid-glass button bounds. */
+.navigation-button.is-closing {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+}
+
 .navigation-button:is(.is-expanded, .is-closing),
 .navigation-button:is(.is-expanded, .is-closing):hover {
   --nav-button-outline-width: 2px;
@@ -327,12 +338,12 @@ body {
 
 .navigation-button.is-closing .navigation-button-base {
   opacity: 1;
-  transition: opacity 120ms ease-out 190ms;
+  transition: opacity 0ms linear var(--nav-preview-duration);
 }
 
 .navigation-button.is-closing .navigation-button-preview {
   opacity: var(--zero);
-  transition: opacity 120ms ease-out 190ms;
+  transition: opacity 0ms linear var(--nav-preview-duration);
 }
 
 @media (orientation: landscape) and (min-width: 35rem) {
