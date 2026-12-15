@@ -16,9 +16,8 @@
     <link rel="icon" href="assets/favicon-karla.svg" sizes="any" type="image/svg+xml">
     <link rel="icon" href="assets/favicon-karla-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="assets/favicon-karla-192.png" sizes="192x192">
-    <link rel="stylesheet" href="css/styles.css?v=landing-preview-only-62">
-    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js" defer></script>
-    <script src="js/main.js?v=landing-preview-only-111" defer></script>
+    <link rel="stylesheet" href="css/styles.css?v=landing-preview-only-83">
+    <script src="js/main.js?v=landing-preview-only-157" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -30,56 +29,17 @@
     </script>
   </head>
   <body>
-    <button class="gravity-toggle" type="button" role="switch" aria-checked="false" aria-label="Turn gravity on">
-      <span class="gravity-toggle-track" aria-hidden="true"><span class="gravity-toggle-thumb"></span></span>
-    </button>
-    <nav class="site-navigation" aria-label="Primary">
-      <button type="button" class="navigation-button" data-page="work">
-        <svg class="navigation-button-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polygon class="navigation-button-base" points="0,0 100,0 100,100 0,100"></polygon>
-          <polygon class="navigation-button-preview" points="0,0 100,0 100,100 0,100"></polygon>
-        </svg>
-        <span class="navigation-button-label-plane">
-          <span class="navigation-button-label">Ideas</span>
-          <span class="navigation-button-back" aria-label="Close Ideas preview">
-            <span class="navigation-button-back-text">←︎</span>
-            <svg class="navigation-button-back-icon" viewBox="0 0 100 100" aria-hidden="true">
-              <path d="M 20 50 H 80 M 20 50 L 48 22 M 20 50 L 48 78"></path>
-            </svg>
-          </span>
-        </span>
+    <header class="site-header">
+      <a class="site-wordmark" href="/" aria-label="Alex Schenk home">Alex Schenk — Strategist</a>
+      <nav class="site-menu" id="primary-navigation" aria-label="Primary navigation">
+        <a href="#ideas">Ideas</a>
+        <a href="#about">About</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <button class="menu-control" type="button" aria-label="Open menu" aria-controls="primary-navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
       </button>
-      <button type="button" class="navigation-button" data-page="about">
-        <svg class="navigation-button-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polygon class="navigation-button-base" points="0,0 100,0 100,100 0,100"></polygon>
-          <polygon class="navigation-button-preview" points="0,0 100,0 100,100 0,100"></polygon>
-        </svg>
-        <span class="navigation-button-label-plane">
-          <span class="navigation-button-label">About</span>
-          <span class="navigation-button-back" aria-label="Close About preview">
-            <span class="navigation-button-back-text">←︎</span>
-            <svg class="navigation-button-back-icon" viewBox="0 0 100 100" aria-hidden="true">
-              <path d="M 20 50 H 80 M 20 50 L 48 22 M 20 50 L 48 78"></path>
-            </svg>
-          </span>
-        </span>
-      </button>
-      <button type="button" class="navigation-button" data-page="contact">
-        <svg class="navigation-button-shape" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polygon class="navigation-button-base" points="0,0 100,0 100,100 0,100"></polygon>
-          <polygon class="navigation-button-preview" points="0,0 100,0 100,100 0,100"></polygon>
-        </svg>
-        <span class="navigation-button-label-plane">
-          <span class="navigation-button-label">Contact</span>
-          <span class="navigation-button-back" aria-label="Close Contact preview">
-            <span class="navigation-button-back-text">←︎</span>
-            <svg class="navigation-button-back-icon" viewBox="0 0 100 100" aria-hidden="true">
-              <path d="M 20 50 H 80 M 20 50 L 48 22 M 20 50 L 48 78"></path>
-            </svg>
-          </span>
-        </span>
-      </button>
-    </nav>
+    </header>
     <div class="bouncing-logo" data-logo="alex">
       <picture>
         <source type="image/avif" srcset="assets/img/alex-logo.avif?v=0530015">
@@ -92,5 +52,12 @@
         <img class="site-logo" src="assets/img/schenk-logo.png?v=0530015" width="3312" height="647" alt="Schenk" draggable="false">
       </picture>
     </div>
+    <main>
+      <div class="homepage-canvas" aria-hidden="true"></div>
+      <section class="ideas-section" id="ideas" aria-labelledby="ideas-title">
+        <p class="section-kicker">Ideas</p>
+        <h1 id="ideas-title">Work in progress.</h1>
+      </section>
+    </main>
   </body>
 </html>
