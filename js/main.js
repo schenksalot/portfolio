@@ -11,10 +11,10 @@
     collisionOverlapAllowance: 2,
     collisionRestitution: 0.42,
     collisionSeparationSpeedScale: 0.025,
-    floatAngularDamping: 5.6,
-    floatMaximumAngularVelocity: 38,
-    floatRotationLimit: 16,
-    floatRotationReturnStrength: 32,
+    floatAngularDamping: 4.1,
+    floatMaximumAngularVelocity: 52,
+    floatRotationLimit: 24,
+    floatRotationReturnStrength: 20,
     gravityAcceleration: 1700,
     gravityAngularDamping: 3.1,
     gravityCollisionRestitution: 0.16,
@@ -61,18 +61,9 @@
     minimumAngle: Math.PI / 6,
     minimumSpeedScale: 0.5,
     minimumTravelDistance: 100,
-    mobileNavigationMomentumDamping: 6.5,
-    mobileNavigationMomentumMinimumSpeed: 30,
-    mobileNavigationScrollSpeed: 0.65,
     mobileThrowMaximumSpeed: 1100,
     mobileThrowRecoveryDuration: 3400,
     mobileThrowSpeedScale: 1.15,
-    navigationOverscrollResistance: 0.25,
-    navigationInitialFrameDuration: 1 / 60,
-    navigationReleaseDelay: 140,
-    navigationScrollSpeed: 0.2,
-    navigationSettleDistance: 0.1,
-    navigationSmoothing: 18,
     navigationTiltRange: 24,
     navigationTiltSmoothing: 0.18,
     navigationPreviewDuration: 320,
@@ -95,11 +86,17 @@
     floatingDragImpactSpeedScale: 0.22,
     floatingRestSpeed: 6,
     floatingWallRestitution: 0.78,
+    dragImpactAngleScale: 0.055,
+    dragRotationScale: 0.12,
+    minimumThrowSpinScale: 0.018,
     schenkSpeed: 160,
     startupThrowSpeed: 820,
-    rotationImpactScale: 0.28,
+    rotationImpactScale: 0.42,
+    logoCollisionSpinScale: 0.62,
+    minimumImpactSpinScale: 0.08,
     rotationThrowScale: 0.16,
-    wallRotationImpactScale: 0.12,
+    wallRotationMinimumSpin: 7,
+    wallRotationImpactScale: 0.2,
     fullSpeedTravelDistance: 400,
     throwMaximumSpeed: 1050,
     throwRecoveryDuration: 2800,
@@ -112,12 +109,19 @@
     glassBack: ".glass-back",
     header: ".site-header",
     image: "img",
-    introduction: ".site-introduction",
     glassExpansion: ".glass-expansion",
     logo: ".bouncing-logo",
     menuControl: ".menu-control",
     navigation: ".site-navigation",
     navigationButton: ".site-navigation .navigation-button",
+    contentSection: "[data-content-section]",
+    caseStudy: "[data-case-study]",
+    caseStudyBack: ".reader-back",
+    caseStudyCard: "[data-idea-card]",
+    caseStudyNext: ".reader-next",
+    caseStudyReader: ".case-study-reader",
+    contactForm: ".contact-form",
+    readerTransition: ".reader-transition",
     siteMenu: ".site-menu",
     workPage: ".work-page",
     workProject: ".work-project",
@@ -138,15 +142,31 @@
     expansionShadowEnd: "--glass-expansion-shadow-end",
     expansionShadowStart: "--glass-expansion-shadow-start",
     inset: "--window-inset",
-    navigationEdgePadding: "--navigation-edge-padding",
-    navigationScrollOffset: "--navigation-scroll-offset",
   };
   const root = document.documentElement;
   const logoElements = Array.from(document.querySelectorAll(SELECTORS.logo));
   const siteHeader = document.querySelector(SELECTORS.header);
-  const siteIntroduction = document.querySelector(SELECTORS.introduction);
   const menuControl = document.querySelector(SELECTORS.menuControl);
   const siteMenu = document.querySelector(SELECTORS.siteMenu);
+  const homepageMain = document.querySelector("main");
+  const contentSections = Array.from(document.querySelectorAll(SELECTORS.contentSection));
+  const page = {
+    sections: ["", ...contentSections.map((section) => section.id)],
+    stops: [],
+    boundary: 0,
+    playgroundHeight: 0,
+    move: null,
+    touch: null,
+    wheel: null,
+  };
+  const siteMenuLinks = Array.from(siteMenu?.querySelectorAll("[data-section-link]") ?? []);
+  const caseStudyReader = document.querySelector(SELECTORS.caseStudyReader);
+  const caseStudies = Array.from(document.querySelectorAll(SELECTORS.caseStudy));
+  const caseStudyCards = Array.from(document.querySelectorAll(SELECTORS.caseStudyCard));
+  const caseStudyBack = document.querySelector(SELECTORS.caseStudyBack);
+  const caseStudyNext = document.querySelector(SELECTORS.caseStudyNext);
+  const readerTransition = document.querySelector(SELECTORS.readerTransition);
+  const contactForm = document.querySelector(SELECTORS.contactForm);
   const navigationButtons = Array.from(document.querySelectorAll(SELECTORS.navigationButton));
   const siteNavigation = document.querySelector(SELECTORS.navigation);
   const glassExpansion = document.querySelector(SELECTORS.glassExpansion);
@@ -159,8 +179,17 @@
     : { matches: false };
   const state = {
     activePage: "",
+    activeContentSection: "",
+    readerHistoryDepth: 0,
+    readerIdea: "",
+    readerReturnIndex: 0,
+    readerReturnFocus: null,
+    readerOriginRect: null,
+    readerTransitionTimer: null,
     dragHasMoved: false,
     dragAngle: 0,
+    dragGrabOffsetX: 0,
+    dragGrabOffsetY: 0,
     dragMovementX: 0,
     dragMovementY: 0,
     dragOffsetX: 0,
@@ -177,6 +206,8 @@
     expandedButton: null,
     frame: null,
     gravityEnabled: false,
+    headerObstacles: [],
+    ideasFloor: 0,
     initialized: false,
     isGlassOpening: false,
     lastTimestamp: 0,
@@ -186,19 +217,6 @@
     matterDragConstraint: null,
     matterEngine: null,
     matterWalls: [],
-    navigationFrame: null,
-    navigationMovement: 0,
-    navigationMomentumFrame: null,
-    navigationMomentumTimestamp: 0,
-    navigationMomentumVelocityY: 0,
-    navigationLastTimestamp: 0,
-    navigationOffsetY: 0,
-    navigationRenderedOffsetY: 0,
-    navigationReleaseTimer: null,
-    navigationTouchIsScrolling: false,
-    navigationTouchTimestamp: 0,
-    navigationTouchVelocityY: 0,
-    navigationTouchY: null,
     navigationTiltButton: null,
     navigationTiltOriginX: null,
     navigationTiltOriginY: null,
@@ -210,19 +228,26 @@
     navigationCompactLayout: null,
     needsMeasure: true,
     previewButton: null,
+    portalRetiredForContainment: false,
+    scrollContainmentDirty: true,
+    scrollContainmentProgress: 0,
     startupThrowPrepared: false,
     startupThrowSource: "",
   };
   const logos = logoElements.map((element) => ({
     angle: 0,
     angularVelocity: 0,
+    baseHeight: 0,
+    baseWidth: 0,
     axisLockHorizontalFrames: 0,
     axisLockVerticalFrames: 0,
     axisNudgeSign: element.dataset.logo === "alex" ? 1 : -1,
     collisionGrid: null,
     collisionMask: null,
     collisionRegions: null,
+    overhang: null,
     element,
+    edgeCache: null,
     gravityEdgeReboundFrames: 0,
     gravityPerchCheckFrames: 0,
     gravityPerchCooldownFrames: 0,
@@ -237,6 +262,8 @@
     physicsCenterOffsetX: 0,
     physicsCenterOffsetY: 0,
     portalElement: null,
+    scale: 1,
+    lastStablePose: null,
     speed: 0,
     throwDuration: 0,
     throwRecoveryDuration: 0,
@@ -251,6 +278,14 @@
   // Returns whether the visitor has asked for reduced motion.
   function prefersReducedMotion() {
     return reducedMotionQuery.matches;
+  }
+
+  // A plain reload always begins on the landing canvas; fragment links retain their destination.
+  function restoreLandingScrollPosition() {
+    if (window.location.hash) {
+      return;
+    }
+    window.scrollTo(0, 0);
   }
 
   // Prevents focus created by a touch tap from acting like a persistent hover state.
@@ -318,14 +353,6 @@
     return Number.isFinite(inset) ? inset : 0;
   }
 
-  // Reads the vertical navigation inset from the shared stylesheet.
-  function getNavigationEdgePadding() {
-    const padding = Number.parseFloat(
-      getComputedStyle(root).getPropertyValue(TOKENS.navigationEdgePadding),
-    );
-    return Number.isFinite(padding) ? padding : 0;
-  }
-
   // Reads one computed glass-shadow token from the shared stylesheet.
   function getGlassShadow(token) {
     return getComputedStyle(root).getPropertyValue(token).trim();
@@ -341,16 +368,679 @@
     };
   }
 
-  // Leaves a clear editorial header and introduction around the animation stage.
-  function getAnimationRegion() {
+  // Resolve CSS lengths once per layout change. Unregistered custom properties
+  // can contain clamp()/calc() expressions, so read the computed scroll offsets.
+  function measurePage() {
+    const oldIndex = nearestStop();
+    const wasAligned = Math.abs(window.scrollY - page.stops[oldIndex]) <= 1;
+    const maxY = Math.max(0, root.scrollHeight - root.clientHeight);
+    const header = siteHeader.getBoundingClientRect().height;
+
+    page.boundary = Number.parseFloat(getComputedStyle(root).scrollPaddingTop)
+      || document.querySelector(".header-surface").getBoundingClientRect().bottom;
+    page.playgroundHeight = Math.max(1, page.boundary - header);
+    page.stops = [0, ...contentSections.map((section) => {
+      if (section.id === "contact") {
+        return maxY;
+      }
+      const top = section.getBoundingClientRect().top + window.scrollY;
+      const preview = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+
+      return clamp(Math.round(top - page.boundary - preview), 0, maxY);
+    })];
+    state.scrollContainmentDirty = true;
+    // Keep the resting section anchored across resizes. A moving page reads
+    // the new target on its next frame. Leave an open form's viewport alone.
+    if (wasAligned && !page.move && !page.touch && !state.readerIdea
+      && !contactForm?.contains(document.activeElement)
+      && Math.abs(window.scrollY - page.stops[oldIndex]) > 1) {
+      window.scrollTo(0, page.stops[oldIndex]);
+    }
+    syncActiveContentSection();
+  }
+
+  function nearestStop() {
+    const y = window.scrollY;
+
+    return page.stops.reduce((best, stop, i) =>
+      Math.abs(stop - y) < Math.abs(page.stops[best] - y) ? i : best, 0);
+  }
+
+  function paintPageMove(now) {
+    const move = page.move;
+    const target = page.stops[move.index];
+    move.elapsed += clamp(now - move.last, 0, CONFIG.maximumFrameDelta * 1000);
+    move.last = now;
+    const t = Math.min(1, move.elapsed / move.duration);
+    // A quick response on the first frame, then zero speed and acceleration
+    // at the destination. CSS smooth scrolling and scroll snap are both off.
+    const eased = 1 - (1 - t) ** 3 * (1 + 2 * t);
+
+    window.scrollTo(0, move.from + (target - move.from) * eased);
+    state.scrollContainmentDirty = true;
+    if (t === 1) {
+      page.move = null;
+      if (move.queued) {
+        stepPage(move.queued);
+      }
+    }
+  }
+
+  function goToSection(index, instant = false) {
+    if (!Number.isFinite(page.stops[index])) {
+      return;
+    }
+    page.move = null;
+    page.touch = null;
+    setActiveContentSection(page.sections[index]);
+    const from = window.scrollY;
+    const distance = Math.abs(page.stops[index] - from);
+
+    if (instant || prefersReducedMotion() || distance < 1) {
+      window.scrollTo(0, page.stops[index]);
+      return;
+    }
+    page.move = {
+      index, from, elapsed: 0, last: performance.now(),
+      duration: clamp(285 + distance * 0.38, 320, 620),
+      queued: 0,
+    };
+    start();
+  }
+
+  function stepPage(direction) {
+    const index = page.move?.index ?? nearestStop();
+    const next = index + direction;
+
+    if (page.move && Math.sign(page.stops[index] - window.scrollY) === direction) {
+      // Remember one distinct follow-up gesture. A reversal takes effect immediately.
+      page.move.queued = direction;
+    } else if (next >= 0 && next < page.stops.length) {
+      goToSection(next);
+    } else if (!page.move && Math.abs(page.stops[index] - window.scrollY) > 1) {
+      goToSection(index);
+    }
+  }
+
+  function handleSiteMenuClick(event) {
+    const id = event.currentTarget.dataset.sectionLink;
+
+    event.preventDefault();
+    closeMobileMenu();
+    if (window.location.hash !== "#" + id) {
+      history.pushState(null, "", "#" + id);
+    }
+    goToSection(page.sections.indexOf(id));
+  }
+
+  function atPageEdge(direction) {
+    return !page.move && (direction < 0 ? window.scrollY <= 0
+      : window.scrollY >= page.stops[page.stops.length - 1] - 0.5);
+  }
+
+  function allowNativeScroll(target, touch = false) {
+    if (state.readerIdea) {
+      return true;
+    }
+    const field = target.closest?.("textarea, input, select, [contenteditable]");
+
+    return field && ((touch && field === document.activeElement) || field.scrollHeight > field.clientHeight);
+  }
+
+  // During momentum, a new swipe can build up before events from the last
+  // one stop. Require a sustained rise from the low point, not a single spike.
+  function hasNewWheelImpulse(wheel, amount, time) {
+    if (!wheel.consumed || time - wheel.start < 200) {
+      return false;
+    }
+    if (wheel.amount < wheel.peak * 0.35) {
+      wheel.low = Math.min(wheel.low, wheel.amount);
+    }
+    if (amount < Math.max(8, wheel.low * 2.5)) {
+      wheel.rising = 0;
+      return false;
+    }
+    if (time - wheel.time > 65) {
+      return true;
+    }
+    wheel.rising = amount >= wheel.amount * 0.9 ? wheel.rising + 1 : 0;
+    return wheel.rising >= 2;
+  }
+
+  // Wheel events have no portable gesture ID. Consume one impulse, including
+  // its decreasing momentum. A pause, a reversal or a fresh push after the
+  // tail starts another gesture. This history never gates touch or keys.
+  function handleHomepageWheel(event) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey
+      || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      || allowNativeScroll(event.target)) {
+      return;
+    }
+    const unit = event.deltaMode === CONFIG.lineScrollMode ? CONFIG.lineScrollDistance
+      : event.deltaMode === CONFIG.pageScrollMode ? root.clientHeight : 1;
+    const amount = Math.abs(event.deltaY * unit);
+    const direction = Math.sign(event.deltaY);
+    let wheel = page.wheel;
+    const time = event.timeStamp;
+    const gap = wheel ? time - wheel.time : Infinity;
+    const atEdge = atPageEdge(direction);
+
+    // Trackpads can report a few pixels of opposite motion while coasting.
+    // Keep the original gesture consumed through that noise.
+    if (wheel && gap <= 140 && direction !== wheel.direction) {
+      wheel.reverse += amount;
+      if (wheel.reverse < 6) {
+        event.preventDefault();
+        return;
+      }
+    }
+    if (!wheel || gap > 140 || direction !== wheel.direction || hasNewWheelImpulse(wheel, amount, time)) {
+      wheel = {
+        start: time, direction, total: 0, peak: 0, low: Infinity, rising: 0, consumed: false,
+        // Elastic overscroll belongs only to a gesture that begins at the end.
+        // Momentum from the gesture that brought us here remains consumed.
+        edgeNative: atEdge,
+      };
+      page.wheel = wheel;
+    }
+    if (!atEdge || !wheel.edgeNative) {
+      event.preventDefault();
+    }
+
+    wheel.reverse = 0;
+    wheel.time = time;
+    wheel.amount = amount;
+    wheel.peak = Math.max(wheel.peak, amount);
+    wheel.total += amount;
+    if (atEdge) {
+      wheel.consumed = true;
+      return;
+    }
+    if (!wheel.consumed && wheel.total >= 4) {
+      wheel.consumed = true;
+      stepPage(direction);
+    }
+  }
+
+  function handleHomepageTouchStart(event) {
+    if (event.touches.length !== 1 || allowNativeScroll(event.target, true)
+      || event.target.closest?.(".bouncing-logo")) {
+      cancelPageTouch();
+      return;
+    }
+    const finger = event.touches[0];
+
+    page.touch = {
+      x: finger.clientX, y: finger.clientY, id: finger.identifier,
+      dragging: false, start: event.timeStamp,
+      allowTopPull: atPageEdge(-1),
+      allowBottomPull: atPageEdge(1),
+    };
+  }
+
+  // Track the finger inside the two neighboring stops. Taps, horizontal
+  // gestures, logo drags and outward pulls at the ends keep browser behavior.
+  function handleHomepageTouchMove(event) {
+    const touch = page.touch;
+    const finger = event.touches[0];
+
+    if (!touch || !finger || finger.identifier !== touch.id) {
+      return;
+    }
+    const dy = touch.y - finger.clientY;
+    if (!touch.dragging) {
+      if (!dy || Math.abs(dy) < Math.abs(touch.x - finger.clientX)) {
+        return;
+      }
+      if (atPageEdge(Math.sign(dy)) && (dy < 0 ? touch.allowTopPull : touch.allowBottomPull)) {
+        page.touch = null;
+        return;
+      }
+      touch.from = window.scrollY;
+      touch.index = page.move?.index ?? nearestStop();
+      touch.dragging = true;
+      page.move = null;
+    }
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    const min = Math.min(touch.from, page.stops[touch.index - 1] ?? 0);
+    const max = Math.max(touch.from, page.stops[touch.index + 1] ?? page.stops[touch.index]);
+
+    window.scrollTo(0, clamp(touch.from + dy, min, max));
+  }
+
+  function handleHomepageTouchEnd(event) {
+    const touch = page.touch;
+    const finger = event.changedTouches[0];
+
+    page.touch = null;
+    if (!touch?.dragging || !finger || finger.identifier !== touch.id) {
+      return;
+    }
+    const travel = touch.y - finger.clientY;
+    const threshold = event.timeStamp - touch.start < 240 ? 14 : 32;
+    const direction = Math.abs(travel) >= threshold ? Math.sign(travel) : 0;
+
+    goToSection(clamp(touch.index + direction, 0, page.stops.length - 1));
+  }
+
+  function cancelPageTouch() {
+    const touch = page.touch;
+
+    page.touch = null;
+    if (touch?.dragging) {
+      goToSection(touch.index);
+    }
+  }
+
+  function setActiveContentSection(sectionId = "") {
+    sectionId = document.getElementById(sectionId)?.dataset.menuSection || sectionId;
+    if (state.activeContentSection === sectionId) {
+      return;
+    }
+    state.activeContentSection = sectionId;
+    siteMenuLinks.forEach((link) => {
+      const isCurrent = link.dataset.sectionLink === sectionId;
+
+      link.classList.toggle("is-current", isCurrent);
+      if (isCurrent) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+    // A weight change alters the exact live glyph geometry used by logo collisions. Refresh once
+    // at the state boundary, never as part of the logo animation loop.
+    refreshHeaderObstacles();
+  }
+
+  // Menu highlighting is an output only. Focus navigation and other native
+  // scrolling can update the label without changing a gesture's destination.
+  function syncActiveContentSection() {
+    if (page.move || state.readerIdea) {
+      return;
+    }
+    const index = nearestStop();
+    if (Math.abs(window.scrollY - page.stops[index]) <= 1 || window.scrollY <= 0
+      || window.scrollY >= page.stops[page.stops.length - 1]) {
+      setActiveContentSection(page.sections[index]);
+      return;
+    }
+    let active = "";
+    let mostVisible = 0;
+    for (const section of contentSections) {
+      const bounds = section.getBoundingClientRect();
+      const visible = Math.min(bounds.bottom, root.clientHeight) - Math.max(bounds.top, page.boundary);
+
+      if (visible > mostVisible) {
+        active = section.id;
+        mostVisible = visible;
+      }
+    }
+    setActiveContentSection(active);
+  }
+
+  function getReaderIdeaFromHash() {
+    const prefix = "#case-study=";
+
+    if (!window.location.hash.startsWith(prefix)) {
+      return "";
+    }
+    const ideaId = decodeURIComponent(window.location.hash.slice(prefix.length));
+
+    return caseStudies.some((study) => study.dataset.caseStudy === ideaId) ? ideaId : "";
+  }
+
+  function setReaderIdea(ideaId) {
+    const selectedStudy = caseStudies.find((study) => study.dataset.caseStudy === ideaId);
+
+    if (!selectedStudy) {
+      return false;
+    }
+    caseStudies.forEach((study) => {
+      const isSelected = study === selectedStudy;
+
+      study.hidden = !isSelected;
+      study.setAttribute("aria-hidden", String(!isSelected));
+    });
+    state.readerIdea = ideaId;
+    const index = caseStudies.indexOf(selectedStudy);
+    caseStudyBack?.setAttribute("aria-label", index === 0 ? "Back to portfolio" : "Previous idea");
+    caseStudyNext?.setAttribute("aria-label", index === caseStudies.length - 1 ? "Continue to About" : "Next idea");
+    return true;
+  }
+
+  function setReaderTransitionRect(rect) {
+    if (!readerTransition || !rect) {
+      return;
+    }
+    readerTransition.style.left = rect.left + "px";
+    readerTransition.style.top = rect.top + "px";
+    readerTransition.style.width = rect.width + "px";
+    readerTransition.style.height = rect.height + "px";
+  }
+
+  function showCaseStudy(ideaId, { pushHistory = false, fromHistory = false, origin = null } = {}) {
+    if (!caseStudyReader || !setReaderIdea(ideaId)) {
+      return;
+    }
+    const openingReader = caseStudyReader.hidden;
+
+    if (openingReader) {
+      state.readerReturnIndex = page.move?.index ?? nearestStop();
+      state.readerReturnFocus = document.activeElement;
+      page.move = null;
+      page.touch = null;
+      page.wheel = null;
+      caseStudyReader.hidden = false;
+      caseStudyReader.setAttribute("aria-hidden", "false");
+      caseStudyReader.focus({ preventScroll: true });
+      caseStudyReader.classList.remove("is-visible");
+      setElementInert(homepageMain, true);
+      setElementInert(siteHeader, true);
+      closeMobileMenu();
+      stop();
+      state.readerOriginRect = origin;
+      if (origin && readerTransition && !prefersReducedMotion()) {
+        setReaderTransitionRect(origin);
+        readerTransition.classList.add("is-active");
+        document.body.classList.add("is-reader-transitioning");
+        window.requestAnimationFrame(() => {
+          setReaderTransitionRect({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+        });
+        window.clearTimeout(state.readerTransitionTimer);
+        state.readerTransitionTimer = window.setTimeout(() => {
+          caseStudyReader.classList.add("is-visible");
+          readerTransition.classList.remove("is-active");
+          readerTransition.style.removeProperty("border-color");
+        }, 620);
+      } else {
+        caseStudyReader.classList.add("is-visible");
+      }
+    }
+    caseStudyReader.scrollTop = 0;
+    if (pushHistory) {
+      history.pushState({ caseStudy: ideaId }, "", "#case-study=" + encodeURIComponent(ideaId));
+      state.readerHistoryDepth += 1;
+    } else if (fromHistory) {
+      state.readerHistoryDepth = Math.max(0, state.readerHistoryDepth - 1);
+    }
+  }
+
+  function hideCaseStudy({ restoreScroll = true } = {}) {
+    if (!caseStudyReader || caseStudyReader.hidden) {
+      return;
+    }
+    const finish = () => {
+      caseStudyReader.hidden = true;
+      caseStudyReader.setAttribute("aria-hidden", "true");
+      caseStudyReader.classList.remove("is-visible");
+      document.body.classList.remove("is-reader-transitioning");
+      setElementInert(homepageMain, false);
+      setElementInert(siteHeader, false);
+      state.readerIdea = "";
+      state.readerHistoryDepth = 0;
+      state.readerOriginRect = null;
+      if (restoreScroll) {
+        state.readerReturnFocus?.focus({ preventScroll: true });
+      }
+      state.readerReturnFocus = null;
+      goToSection(restoreScroll ? state.readerReturnIndex : page.sections.indexOf("about"), restoreScroll);
+      start();
+    };
+    window.clearTimeout(state.readerTransitionTimer);
+
+    if (!state.readerOriginRect || !readerTransition || prefersReducedMotion()) {
+      readerTransition?.classList.remove("is-active");
+      finish();
+      return;
+    }
+    caseStudyReader.classList.remove("is-visible");
+    readerTransition.style.borderColor = "var(--color-ink)";
+    setReaderTransitionRect({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+    readerTransition.classList.add("is-active");
+    document.body.classList.remove("is-reader-transitioning");
+    window.requestAnimationFrame(() => setReaderTransitionRect(state.readerOriginRect));
+    state.readerTransitionTimer = window.setTimeout(() => {
+      readerTransition.classList.remove("is-active");
+      readerTransition.style.removeProperty("border-color");
+      finish();
+    }, 660);
+  }
+
+  function openCaseStudyFromCard(event) {
+    const ideaId = event.currentTarget.dataset.ideaCard;
+
+    if (!ideaId) {
+      return;
+    }
+    event.preventDefault();
+    showCaseStudy(ideaId, { pushHistory: true, origin: event.currentTarget.getBoundingClientRect() });
+  }
+
+  function showNextCaseStudy() {
+    const currentIndex = caseStudies.findIndex((study) => study.dataset.caseStudy === state.readerIdea);
+    if (currentIndex === caseStudies.length - 1) {
+      history.pushState(null, "", "#about");
+      hideCaseStudy({ restoreScroll: false });
+      return;
+    }
+    const nextStudy = caseStudies[Math.max(currentIndex, 0) + 1];
+
+    if (nextStudy) {
+      showCaseStudy(nextStudy.dataset.caseStudy, { pushHistory: true });
+    }
+  }
+
+  function returnFromCaseStudy() {
+    const currentIndex = caseStudies.findIndex((study) => study.dataset.caseStudy === state.readerIdea);
+    if (currentIndex > 0) {
+      const previous = caseStudies[currentIndex - 1].dataset.caseStudy;
+      history.replaceState({ caseStudy: previous }, "", "#case-study=" + previous);
+      showCaseStudy(previous);
+      return;
+    }
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    hideCaseStudy();
+  }
+
+  // A static site has no mail server. Build the mail draft explicitly so the message field works
+  // consistently for local-file previews as well as the deployed site.
+  function handleContactFormSubmit(event) {
+    const form = event.currentTarget;
+    const message = form.querySelector("textarea")?.value.trim() ?? "";
+
+    if (!message) {
+      return;
+    }
+    event.preventDefault();
+    window.location.href = "mailto:c.alex.schenk@gmail.com?subject="
+      + encodeURIComponent("Portfolio inquiry") + "&body=" + encodeURIComponent(message);
+  }
+
+  function handleReaderHistory() {
+    const ideaId = getReaderIdeaFromHash();
+
+    if (ideaId) {
+      showCaseStudy(ideaId, { fromHistory: true });
+      return;
+    }
+    state.readerHistoryDepth = 0;
+    if (state.readerIdea) {
+      hideCaseStudy();
+    } else {
+      const id = window.location.hash.slice(1);
+      goToSection(id === "home" ? 0 : page.sections.indexOf(id));
+    }
+  }
+
+  // Retires wrapping only when every mark is fully represented by its primary element.
+  function retirePortalForContainment() {
+    if (logos.some((logo) => getPortalRenderOffset(logo) !== null)) {
+      return false;
+    }
+    // A primary mark can still straddle an edge with no copy visible.
+    // Start the wall at that edge of the artwork and bring it in with the scroll.
+    const inset = getInset();
+    const { width } = getViewport();
+    const remaining = 1 - state.scrollContainmentProgress;
+    logos.forEach((logo) => {
+      const edges = getOpaqueLogoEdges(logo);
+
+      logo.overhang = remaining > 0 ? {
+        left: Math.max(0, inset - edges.minimumX),
+        right: Math.max(0, edges.maximumX - width + inset),
+        remaining,
+      } : null;
+    });
+    state.portalRetiredForContainment = true;
+    return true;
+  }
+
+  // Measures a contained mark by its visible alpha edge, never by layout coordinates that move
+  // with the mark itself. This makes phase remapping independent of left/right portal history.
+  function getContainedTravelPhase(logo, inset) {
+    const edges = getOpaqueLogoEdges(logo);
+    const region = getAnimationRegion(logo);
+    const minimumX = region.left + inset;
+    const maximumX = region.right - inset;
+    const minimumY = region.top + inset;
+    const maximumY = region.bottom - inset;
+    const rangeX = Math.max(0, maximumX - minimumX - (edges.maximumX - edges.minimumX));
+    const rangeY = Math.max(0, maximumY - minimumY - (edges.maximumY - edges.minimumY));
+
+    return {
+      x: rangeX > 0.001 ? clamp((edges.minimumX - minimumX) / rangeX, 0, 1) : 0.5,
+      y: rangeY > 0.001 ? clamp((edges.minimumY - minimumY) / rangeY, 0, 1) : 0.5,
+    };
+  }
+
+  function placeContainedLogoAtPhase(logo, phase, inset) {
+    const edges = getOpaqueLogoEdges(logo);
+    const region = getAnimationRegion(logo);
+    const minimumX = region.left + inset;
+    const maximumX = region.right - inset;
+    const minimumY = region.top + inset;
+    const maximumY = region.bottom - inset;
+    const rangeX = Math.max(0, maximumX - minimumX - (edges.maximumX - edges.minimumX));
+    const rangeY = Math.max(0, maximumY - minimumY - (edges.maximumY - edges.minimumY));
+
+    if (state.portalRetiredForContainment) {
+      logo.x += (minimumX + (rangeX * phase.x)) - edges.minimumX;
+    }
+    logo.y += (minimumY + (rangeY * phase.y)) - edges.minimumY;
+  }
+
+  // Continuously scales each mark around its rendered center and carries that center into the
+  // progressively smaller playground. No position is reinitialized during the scroll.
+  function updateScrollContainment() {
+    if (!state.initialized) {
+      return;
+    }
+    if (!state.scrollContainmentDirty) {
+      // A visible portal copy may have finished crossing since the last scroll.
+      if (state.scrollContainmentProgress > 0.08 && !state.portalRetiredForContainment) {
+        retirePortalForContainment();
+      }
+      return;
+    }
+    state.scrollContainmentDirty = false;
+    const distance = Math.max(1, page.stops[1]);
+    const y = clamp(window.scrollY, 0, distance);
+    const progress = y / distance;
+    const inset = getInset();
     const viewport = getViewport();
-    const headerBounds = siteHeader?.getBoundingClientRect();
-    const introductionBounds = siteIntroduction?.getBoundingClientRect();
+    const held = state.draggedLogo;
+    const grab = held && { x: held.x, y: held.y, scale: held.scale };
+    // Capture each mark in the old bounds before changing either the floor or
+    // the scale. The page has already eased, so a second easing here would let
+    // the lettering trail behind the content and keep moving after arrival.
+    if (progress > 0 && !state.portalRetiredForContainment
+      && progress >= state.scrollContainmentProgress) {
+      retirePortalForContainment();
+    } else if (progress < state.scrollContainmentProgress && progress <= 0.08) {
+      state.portalRetiredForContainment = false;
+    }
+    const phases = logos.map((logo) => getContainedTravelPhase(logo, inset));
+    state.scrollContainmentProgress = progress;
+    state.ideasFloor = page.boundary + distance - y;
+
+    const playgroundHeight = page.playgroundHeight;
+    const narrowViewportProgress = clamp((1000 - viewport.width) / 500, 0, 1);
+    const finalScaleCeiling = 0.72 + (0.16 * narrowViewportProgress);
+    const widthAllowance = 0.5 + (0.18 * narrowViewportProgress);
+    const heightAllowance = 0.52 + (0.14 * narrowViewportProgress);
+    const finalSharedScale = logos.reduce((smallestScale, logo) => {
+      if (!logo.baseHeight) {
+        return smallestScale;
+      }
+      const availableScale = Math.min(
+        (viewport.width * widthAllowance) / Math.max(logo.baseWidth, 1),
+        (playgroundHeight * heightAllowance) / logo.baseHeight,
+      );
+
+      return Math.min(smallestScale, availableScale);
+    }, finalScaleCeiling);
+    const targetScale = 1 - ((1 - clamp(finalSharedScale, 0.28, finalScaleCeiling)) * progress);
+
+    logos.forEach((logo) => {
+      if (!logo.baseHeight) {
+        return;
+      }
+
+      if (Math.abs(targetScale - logo.scale) < 0.0002) {
+        return;
+      }
+      const centerX = logo.x + (logo.width / 2);
+      const centerY = logo.y + (logo.height / 2);
+
+      logo.scale = targetScale;
+      if (logo.element.style.height) {
+        logo.element.style.removeProperty("height");
+      }
+      if (logo.portalElement?.style.height) {
+        logo.portalElement.style.removeProperty("height");
+      }
+      logo.width = logo.baseWidth * targetScale;
+      logo.height = logo.baseHeight * targetScale;
+      logo.maximumX = Math.max(inset, viewport.width - logo.width - inset);
+      logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
+      logo.x = centerX - (logo.width / 2);
+      logo.y = centerY - (logo.height / 2);
+    });
+    // Keep velocity in screen pixels per second. Scaling it by the available
+    // travel distance can produce huge impulses when a logo barely fits.
+    logos.forEach((logo, index) => placeContainedLogoAtPhase(logo, phases[index], inset));
+    if (held) {
+      // Rebase the grab with the shrinking playground. Releasing the pointer
+      // must never apply a backlog of skipped scroll positions.
+      state.dragOffsetX += grab.x - held.x;
+      state.dragOffsetY += grab.y - held.y;
+      state.dragGrabOffsetX *= held.scale / grab.scale;
+      state.dragGrabOffsetY *= held.scale / grab.scale;
+    }
+  }
+
+  // The viewport edge is the only continuous wall; header controls are discrete colliders.
+  function getAnimationRegion(logo) {
+    const viewport = getViewport();
     const gutter = viewport.width <= 600
       ? 0
       : clamp(Math.min(viewport.width, viewport.height) * 0.02, 8, 24);
-    const top = clamp((headerBounds?.bottom ?? 0) + gutter, 0, viewport.height);
-    const bottom = clamp((introductionBounds?.top ?? viewport.height) - gutter, top, viewport.height);
+    const top = 0;
+    const naturalBottom = viewport.height - gutter;
+    const bottom = Math.min(naturalBottom, state.ideasFloor || viewport.height);
+    const overhang = state.portalRetiredForContainment && logo?.overhang;
+    if (overhang && state.scrollContainmentProgress < 1) {
+      const fraction = Math.min(1, (1 - state.scrollContainmentProgress) / overhang.remaining);
+
+      return {
+        bottom, top,
+        left: -overhang.left * fraction,
+        right: viewport.width + overhang.right * fraction,
+      };
+    }
 
     return { bottom, left: 0, right: viewport.width, top };
   }
@@ -363,6 +1053,7 @@
     siteHeader?.classList.remove("is-menu-open");
     menuControl?.setAttribute("aria-expanded", "false");
     menuControl?.setAttribute("aria-label", "Open menu");
+    refreshHeaderObstacles();
   }
 
   function toggleMobileMenu() {
@@ -373,9 +1064,80 @@
 
     menuControl.setAttribute("aria-expanded", String(isOpen));
     menuControl.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+    refreshHeaderObstacles();
+  }
+
+  // Builds per-character hit regions from the live header DOM. Unlike a header-height wall,
+  // these leave the gaps between letters open and follow responsive type and menu placement.
+  function refreshHeaderObstacles() {
+    if (!siteHeader) {
+      state.headerObstacles = [];
+      return;
+    }
+    const obstacles = [];
+    const scrollX = window.scrollX || window.pageXOffset || 0;
+    const scrollY = 0;
+    const isMobileMenuOpen = siteHeader.classList.contains("is-menu-open");
+    const isMobile = getViewport().width <= 600;
+    const addRect = (rect) => {
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      obstacles.push({
+        bottom: rect.bottom + scrollY + 1,
+        left: rect.left + scrollX - 1,
+        right: rect.right + scrollX + 1,
+        top: rect.top + scrollY - 1,
+      });
+    };
+    const addTextRects = (element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let textNode = walker.nextNode();
+
+      while (textNode) {
+        for (let index = 0; index < textNode.textContent.length; index += 1) {
+          if (/\s/.test(textNode.textContent[index])) {
+            continue;
+          }
+          const range = document.createRange();
+
+          range.setStart(textNode, index);
+          range.setEnd(textNode, index + 1);
+          Array.from(range.getClientRects()).forEach(addRect);
+        }
+        textNode = walker.nextNode();
+      }
+    };
+    const isVisible = (element) => {
+      const styles = getComputedStyle(element);
+
+      return styles.display !== "none"
+        && styles.visibility !== "hidden"
+        && Number.parseFloat(styles.opacity || "1") > 0.01;
+    };
+
+    [
+      siteHeader.querySelector(".site-wordmark"),
+      ...siteHeader.querySelectorAll(".site-menu a"),
+    ].forEach((element) => {
+      if (!element || !isVisible(element)
+        || (isMobile && element.closest(".site-menu") && !isMobileMenuOpen)) {
+        return;
+      }
+      addTextRects(element);
+    });
+    siteHeader.querySelectorAll(".menu-control span").forEach((bar) => {
+      if (isVisible(bar)) {
+        addRect(bar.getBoundingClientRect());
+      }
+    });
+    state.headerObstacles = obstacles;
   }
 
   function usesHorizontalPortal() {
+    if (state.portalRetiredForContainment) {
+      return false;
+    }
     const viewport = getViewport();
 
     if (viewport.width <= 1000) {
@@ -424,233 +1186,11 @@
     };
   }
 
-  // Returns whether a full-screen glass view is currently active.
-  function isGlassExpanded() {
-    return Boolean(state.expandedButton || glassExpansion?.classList.contains(CLASSES.expanded));
-  }
-
   // Returns whether a key event requests browser zoom.
   function isZoomShortcut(event) {
     return (event.ctrlKey || event.metaKey)
       && !event.altKey
       && ZOOM_SHORTCUT_KEYS.includes(event.key);
-  }
-
-  // Applies one elastic vertical movement to the navigation buttons.
-  function moveNavigation(timestamp) {
-    state.navigationFrame = null;
-    if (!siteNavigation || isGlassExpanded()) {
-      state.navigationMovement = 0;
-      state.navigationLastTimestamp = 0;
-      return;
-    }
-    const bounds = siteNavigation.getBoundingClientRect();
-    const viewport = getViewport();
-    const padding = getNavigationEdgePadding();
-    const top = ((viewport.height - bounds.height) / 2) + state.navigationOffsetY;
-    const bottom = top + bounds.height;
-    const topRestingMovement = padding - top;
-    const bottomRestingMovement = (viewport.height - padding) - bottom;
-    let movement = state.navigationMovement;
-
-    if (movement < topRestingMovement) {
-      movement = topRestingMovement
-        + ((movement - topRestingMovement) * CONFIG.navigationOverscrollResistance);
-    } else if (movement > bottomRestingMovement) {
-      movement = bottomRestingMovement
-        + ((movement - bottomRestingMovement) * CONFIG.navigationOverscrollResistance);
-    }
-    movement = clamp(movement, -top, viewport.height - bottom);
-
-    state.navigationMovement = 0;
-    state.navigationOffsetY += movement;
-    const elapsed = state.navigationLastTimestamp
-      ? Math.min((timestamp - state.navigationLastTimestamp) / 1000, CONFIG.maximumFrameDelta)
-      : CONFIG.navigationInitialFrameDuration;
-    const difference = state.navigationOffsetY - state.navigationRenderedOffsetY;
-
-    state.navigationLastTimestamp = timestamp;
-    if (Math.abs(difference) <= CONFIG.navigationSettleDistance) {
-      state.navigationRenderedOffsetY = state.navigationOffsetY;
-      state.navigationLastTimestamp = 0;
-    } else {
-      const progress = 1 - Math.exp(-CONFIG.navigationSmoothing * elapsed);
-
-      state.navigationRenderedOffsetY += difference * progress;
-      state.navigationFrame = window.requestAnimationFrame(moveNavigation);
-    }
-    root.style.setProperty(
-      TOKENS.navigationScrollOffset,
-      formatCoordinate(state.navigationRenderedOffsetY) + "px",
-    );
-  }
-
-  // Queues navigation movement for the next paint.
-  function scheduleNavigationMovement(movement) {
-    if (!siteNavigation || !("requestAnimationFrame" in window)) {
-      return;
-    }
-    state.navigationMovement += movement;
-    if (state.navigationFrame === null) {
-      state.navigationFrame = window.requestAnimationFrame(moveNavigation);
-    }
-  }
-
-  // Stops a currently gliding navigation movement.
-  function stopNavigationMomentum() {
-    if (state.navigationMomentumFrame !== null) {
-      window.cancelAnimationFrame(state.navigationMomentumFrame);
-      state.navigationMomentumFrame = null;
-    }
-    state.navigationMomentumVelocityY = 0;
-  }
-
-  // Continues a released touch swipe with decaying navigation momentum.
-  function animateNavigationMomentum(timestamp) {
-    const elapsed = state.navigationMomentumTimestamp
-      ? (timestamp - state.navigationMomentumTimestamp) / 1000
-      : 0;
-
-    state.navigationMomentumTimestamp = timestamp;
-    scheduleNavigationMovement(state.navigationMomentumVelocityY * elapsed);
-    state.navigationMomentumVelocityY *= Math.exp(
-      -CONFIG.mobileNavigationMomentumDamping * elapsed,
-    );
-    if (Math.abs(state.navigationMomentumVelocityY)
-      < CONFIG.mobileNavigationMomentumMinimumSpeed) {
-      state.navigationMomentumFrame = null;
-      scheduleNavigationRebound();
-      return;
-    }
-    state.navigationMomentumFrame = window.requestAnimationFrame(animateNavigationMomentum);
-  }
-
-  // Starts navigation momentum from the last measured touch velocity.
-  function startNavigationMomentum() {
-    if (Math.abs(state.navigationTouchVelocityY)
-      < CONFIG.mobileNavigationMomentumMinimumSpeed) {
-      scheduleNavigationRebound();
-      return;
-    }
-    state.navigationMomentumVelocityY = state.navigationTouchVelocityY;
-    state.navigationMomentumTimestamp = 0;
-    state.navigationMomentumFrame = window.requestAnimationFrame(animateNavigationMomentum);
-  }
-
-  // Returns elastic navigation to its resting edge inset after scrolling ends.
-  function reboundNavigation() {
-    state.navigationReleaseTimer = null;
-    if (!siteNavigation || isGlassExpanded()) {
-      return;
-    }
-    const bounds = siteNavigation.getBoundingClientRect();
-    const viewport = getViewport();
-    const padding = getNavigationEdgePadding();
-    const top = ((viewport.height - bounds.height) / 2) + state.navigationOffsetY;
-    const bottom = top + bounds.height;
-    const movement = clamp(
-      0,
-      padding - top,
-      (viewport.height - padding) - bottom,
-    );
-
-    if (movement === 0) {
-      return;
-    }
-    state.navigationOffsetY += movement;
-    scheduleNavigationMovement(0);
-  }
-
-  // Schedules the elastic navigation rebound after input has settled.
-  function scheduleNavigationRebound() {
-    if (state.navigationReleaseTimer !== null) {
-      window.clearTimeout(state.navigationReleaseTimer);
-    }
-    state.navigationReleaseTimer = window.setTimeout(
-      reboundNavigation,
-      CONFIG.navigationReleaseDelay,
-    );
-  }
-
-  // Moves navigation with wheel or trackpad scrolling.
-  function handleWheel(event) {
-    if (event.ctrlKey) {
-      event.preventDefault();
-      return;
-    }
-    if (isGlassExpanded()) {
-      return;
-    }
-    let distance = event.deltaY;
-
-    if (event.deltaMode === CONFIG.lineScrollMode) {
-      distance *= CONFIG.lineScrollDistance;
-    } else if (event.deltaMode === CONFIG.pageScrollMode) {
-      distance *= getViewport().height;
-    }
-    event.preventDefault();
-    stopNavigationMomentum();
-    scheduleNavigationMovement(-distance * CONFIG.navigationScrollSpeed);
-    scheduleNavigationRebound();
-  }
-
-  // Begins a touch gesture outside a logo or navigation control.
-  function handleTouchStart(event) {
-    const target = event.target;
-
-    if (isGlassExpanded()) {
-      return;
-    }
-    stopNavigationMomentum();
-    if (event.touches.length !== 1
-      || (target instanceof Element && target.closest(".bouncing-logo, .site-navigation"))) {
-      return;
-    }
-    if (state.navigationReleaseTimer !== null) {
-      window.clearTimeout(state.navigationReleaseTimer);
-      state.navigationReleaseTimer = null;
-    }
-    state.navigationTouchY = event.touches[0].clientY;
-    state.navigationTouchIsScrolling = false;
-    state.navigationTouchTimestamp = event.timeStamp;
-    state.navigationTouchVelocityY = 0;
-  }
-
-  // Moves navigation with a background single-finger swipe.
-  function handleTouchMove(event) {
-    if (state.navigationTouchY === null || event.touches.length !== 1) {
-      return;
-    }
-    const touchY = event.touches[0].clientY;
-    const distance = touchY - state.navigationTouchY;
-    const elapsed = (event.timeStamp - state.navigationTouchTimestamp) / 1000;
-
-    if (!state.navigationTouchIsScrolling) {
-      state.navigationTouchIsScrolling = true;
-    }
-
-    event.preventDefault();
-    if (elapsed > 0) {
-      state.navigationTouchVelocityY = (distance / elapsed) * CONFIG.mobileNavigationScrollSpeed;
-      state.navigationTouchTimestamp = event.timeStamp;
-    }
-    scheduleNavigationMovement(
-      distance * CONFIG.mobileNavigationScrollSpeed,
-    );
-    state.navigationTouchY = touchY;
-  }
-
-  // Clears the active touch-scroll position.
-  function handleTouchEnd() {
-    const shouldGlide = state.navigationTouchIsScrolling;
-
-    state.navigationTouchY = null;
-    state.navigationTouchIsScrolling = false;
-    if (shouldGlide) {
-      startNavigationMomentum();
-    } else {
-      scheduleNavigationRebound();
-    }
   }
 
   // Maps a progress point between a button and viewport onto a rounded clip path.
@@ -1385,11 +1925,31 @@
     closeGlass();
   }
 
-  // Closes the glass with the conventional keyboard escape route.
+  // A held navigation key moves once. Keep editing and button activation native.
   function handleKeydown(event) {
+    if (event.key === "Escape" && state.readerIdea) {
+      event.preventDefault();
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      hideCaseStudy();
+      return;
+    }
     if (isZoomShortcut(event)) {
       event.preventDefault();
       return;
+    }
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+      || state.readerIdea || event.target.closest?.("textarea, input, select, [contenteditable]")
+      || (event.key === " " && event.target.closest?.("button"))) {
+      return;
+    }
+    const forward = event.key === "ArrowDown" || event.key === "PageDown";
+    const backward = event.key === "ArrowUp" || event.key === "PageUp";
+    if (!forward && !backward && event.key !== " ") {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      stepPage(backward || (event.shiftKey && event.key === " ") ? -1 : 1);
     }
   }
 
@@ -1405,8 +1965,14 @@
 
   // Paints one logo at its current coordinates.
   function renderLogo(logo) {
-    logo.element.style.transform = "translate3d(" + formatCoordinate(logo.x) + "px, "
-      + formatCoordinate(logo.y) + "px, 0) rotate(" + formatCoordinate(logo.angle) + "deg)";
+    const baseWidth = logo.baseWidth || logo.width;
+    const baseHeight = logo.baseHeight || logo.height;
+    const originOffsetX = (logo.width - baseWidth) / 2;
+    const originOffsetY = (logo.height - baseHeight) / 2;
+
+    logo.element.style.transform = "translate3d(" + formatCoordinate(logo.x + originOffsetX) + "px, "
+      + formatCoordinate(logo.y + originOffsetY) + "px, 0) rotate("
+      + formatCoordinate(logo.angle) + "deg) scale(" + formatCoordinate(logo.scale) + ")";
     const portalOffset = getPortalRenderOffset(logo);
     const portalElement = logo.portalElement;
 
@@ -1416,8 +1982,10 @@
     const renderOffset = portalOffset ?? getOffscreenPortalOffset(logo);
 
     portalElement.dataset.portalOffsetX = String(renderOffset);
-    portalElement.style.transform = "translate3d(" + formatCoordinate(logo.x + renderOffset) + "px, "
-      + formatCoordinate(logo.y) + "px, 0) rotate(" + formatCoordinate(logo.angle) + "deg)";
+    portalElement.style.transform = "translate3d("
+      + formatCoordinate(logo.x + renderOffset + originOffsetX) + "px, "
+      + formatCoordinate(logo.y + originOffsetY) + "px, 0) rotate("
+      + formatCoordinate(logo.angle) + "deg) scale(" + formatCoordinate(logo.scale) + ")";
   }
 
   // Shows the corresponding opposite-edge piece while one continuous logo crosses a portal seam.
@@ -1427,10 +1995,10 @@
     }
     const portal = getHorizontalPortalMetrics(logo);
 
-    if (logo.velocityX >= 0 && logo.x >= portal.rightTrigger) {
+    if (logo.x >= portal.rightTrigger) {
       return -portal.period;
     }
-    if (logo.velocityX < 0 && logo.x <= portal.leftTrigger) {
+    if (logo.x <= portal.leftTrigger) {
       return portal.period;
     }
     return null;
@@ -1775,6 +2343,14 @@
   // used to stop movement.
   function getOpaqueLogoEdges(logo) {
     const points = logo.collisionGrid?.edgePoints;
+    // The portal, header, wall and logo collision checks often query the same
+    // pose several times in one frame. Recompute only when its inputs change.
+    const cached = logo.edgeCache;
+    if (cached && cached.points === points && cached.angle === logo.angle
+      && cached.width === logo.width && cached.height === logo.height
+      && cached.x === logo.x && cached.y === logo.y) {
+      return cached.edges;
+    }
     const radians = logo.angle * (Math.PI / 180);
     const cosine = Math.cos(radians);
     const sine = Math.sin(radians);
@@ -1789,29 +2365,27 @@
         minimumY: logo.y,
       };
     }
-    return points.reduce((edges, point) => {
+    const edges = { maximumX: -Infinity, maximumY: -Infinity, minimumX: Infinity, minimumY: Infinity };
+    for (const point of points) {
       const offsetX = (point.x - 0.5) * logo.width;
       const offsetY = (point.y - 0.5) * logo.height;
       const x = centerX + (offsetX * cosine) - (offsetY * sine);
       const y = centerY + (offsetX * sine) + (offsetY * cosine);
 
-      return {
-        maximumX: Math.max(edges.maximumX, x),
-        maximumY: Math.max(edges.maximumY, y),
-        minimumX: Math.min(edges.minimumX, x),
-        minimumY: Math.min(edges.minimumY, y),
-      };
-    }, {
-      maximumX: Number.NEGATIVE_INFINITY,
-      maximumY: Number.NEGATIVE_INFINITY,
-      minimumX: Number.POSITIVE_INFINITY,
-      minimumY: Number.POSITIVE_INFINITY,
-    });
+      edges.maximumX = Math.max(edges.maximumX, x);
+      edges.maximumY = Math.max(edges.maximumY, y);
+      edges.minimumX = Math.min(edges.minimumX, x);
+      edges.minimumY = Math.min(edges.minimumY, y);
+    }
+    logo.edgeCache = {
+      points, edges, angle: logo.angle, width: logo.width, height: logo.height, x: logo.x, y: logo.y,
+    };
+    return edges;
   }
 
   function getAlphaTravelBounds(logo, inset) {
     const edges = getOpaqueLogoEdges(logo);
-    const region = getAnimationRegion();
+    const region = getAnimationRegion(logo);
     const usesPortal = usesHorizontalPortal();
     const portal = usesPortal ? getHorizontalPortalMetrics(logo) : null;
     const horizontalBounds = usesPortal
@@ -1820,23 +2394,118 @@
         maximumX: portal.rightExit,
       }
       : {
-        maximumX: region.right - inset - (edges.maximumX - logo.x),
         minimumX: region.left + inset - (edges.minimumX - logo.x),
+        maximumX: Math.max(
+          region.left + inset - (edges.minimumX - logo.x),
+          region.right - inset - (edges.maximumX - logo.x),
+        ),
       };
 
     if (usesMobilePlayground()) {
+      const minimumY = region.top - (edges.minimumY - logo.y);
+      const maximumY = region.bottom - (edges.maximumY - logo.y);
+
       return {
         ...horizontalBounds,
-        maximumY: region.bottom - (edges.maximumY - logo.y),
-        minimumY: region.top - (edges.minimumY - logo.y),
+        maximumY: Math.max(minimumY, maximumY),
+        minimumY,
       };
     }
 
+    const minimumY = region.top + inset - (edges.minimumY - logo.y);
+    const maximumY = region.bottom - inset - (edges.maximumY - logo.y);
+
     return {
       ...horizontalBounds,
-      maximumY: region.bottom - inset - (edges.maximumY - logo.y),
-      minimumY: region.top + inset - (edges.minimumY - logo.y),
+      maximumY: Math.max(minimumY, maximumY),
+      minimumY,
     };
+  }
+
+  // Finds the shallowest exit from a single rendered header glyph or menu bar.
+  function getHeaderObstacleCollision(logo, horizontalOffset = 0) {
+    const sourceEdges = getOpaqueLogoEdges(logo);
+    const edges = {
+      maximumX: sourceEdges.maximumX + horizontalOffset,
+      maximumY: sourceEdges.maximumY,
+      minimumX: sourceEdges.minimumX + horizontalOffset,
+      minimumY: sourceEdges.minimumY,
+    };
+    let nearest = null;
+
+    state.headerObstacles.forEach((obstacle) => {
+      const top = obstacle.top;
+      const bottom = obstacle.bottom;
+
+      if (edges.maximumX <= obstacle.left || edges.minimumX >= obstacle.right
+        || edges.maximumY <= top || edges.minimumY >= bottom) {
+        return;
+      }
+      const candidates = [
+        { normalX: -1, normalY: 0, overlap: edges.maximumX - obstacle.left },
+        { normalX: 1, normalY: 0, overlap: obstacle.right - edges.minimumX },
+        { normalX: 0, normalY: -1, overlap: edges.maximumY - top },
+        { normalX: 0, normalY: 1, overlap: bottom - edges.minimumY },
+      ];
+      const exit = candidates.reduce((smallest, candidate) => (
+        candidate.overlap < smallest.overlap ? candidate : smallest
+      ));
+
+      if (!nearest || exit.overlap < nearest.overlap) {
+        nearest = {
+          ...exit,
+          contactX: clamp((edges.minimumX + edges.maximumX) / 2, obstacle.left, obstacle.right),
+          contactY: clamp((edges.minimumY + edges.maximumY) / 2, top, bottom),
+          horizontalOffset,
+        };
+      }
+    });
+    return nearest;
+  }
+
+  // Reflects a logo from live header glyphs, with a small separation and an off-centre spin.
+  function resolveHeaderObstacleCollisions(logo) {
+    for (let iteration = 0; iteration < 4; iteration += 1) {
+      const portalOffset = getPortalRenderOffset(logo);
+      const collisions = [getHeaderObstacleCollision(logo)];
+
+      if (portalOffset !== null) {
+        collisions.push(getHeaderObstacleCollision(logo, portalOffset));
+      }
+      const collision = collisions.filter(Boolean).reduce((nearest, candidate) => (
+        !nearest || candidate.overlap < nearest.overlap ? candidate : nearest
+      ), null);
+
+      if (!collision) {
+        return;
+      }
+      logo.x += collision.normalX * (collision.overlap + 0.25);
+      logo.y += collision.normalY * (collision.overlap + 0.25);
+      const incomingSpeed = (logo.velocityX * collision.normalX)
+        + (logo.velocityY * collision.normalY);
+
+      if (incomingSpeed >= 0) {
+        continue;
+      }
+      const impact = -incomingSpeed;
+      const rebound = impact * 1.78;
+
+      logo.velocityX += collision.normalX * rebound;
+      logo.velocityY += collision.normalY * rebound;
+      applyAngularImpulse(
+        logo,
+        getImpactSpinContribution(
+          logo,
+          collision.contactX,
+          collision.contactY,
+          collision.normalX,
+          collision.normalY,
+          impact,
+          collision.horizontalOffset,
+        ),
+      );
+      preserveCollisionMomentum(logo);
+    }
   }
 
   // Uses SAT so visible, rotated edges collide instead of the logos' unrotated layout boxes.
@@ -1930,7 +2599,13 @@
         first.x = firstX;
         second.x = secondX;
         if (collision) {
-          return collision;
+          // Collision points belong to the rendered pieces. Preserve their portal offsets so
+          // rotational leverage is always measured from the piece the user can actually see.
+          return {
+            ...collision,
+            firstHorizontalOffset: firstOffset,
+            secondHorizontalOffset: secondOffset,
+          };
         }
       }
     }
@@ -2082,6 +2757,23 @@
       return minimum;
     }
     return safe;
+  }
+
+  // The strict drag path deliberately stops just before silhouettes overlap. Preserve the
+  // impending contact so a held logo can still receive a visible, physical-feeling deflection.
+  function getRequestedDragCollision(logo, other, nextX, nextY) {
+    if (!other) {
+      return null;
+    }
+    const startX = logo.x;
+    const startY = logo.y;
+
+    logo.x = nextX;
+    logo.y = nextY;
+    const collision = getLogoCollision(logo, other);
+    logo.x = startX;
+    logo.y = startY;
+    return collision;
   }
 
   // Returns entry and exit times for one axis of a swept collision path.
@@ -2322,7 +3014,14 @@
     logos.forEach((logo) => {
       prepareLogoCollisionRegions(logo);
       measureLogo(logo, viewport, inset);
+      logo.baseHeight = logo.height;
+      logo.baseWidth = logo.width;
+      logo.width = logo.baseWidth * logo.scale;
+      logo.height = logo.baseHeight * logo.scale;
+      logo.maximumX = Math.max(inset, viewport.width - logo.width - inset);
+      logo.maximumY = Math.max(inset, viewport.height - logo.height - inset);
     });
+    refreshHeaderObstacles();
     if (!state.initialized) {
       initializeLogos(inset);
     } else {
@@ -2333,7 +3032,9 @@
         }
         const bounds = getAlphaTravelBounds(logo, inset);
 
-        logo.x = clamp(logo.x, bounds.minimumX, bounds.maximumX);
+        logo.x = usesHorizontalPortal()
+          ? wrapPortalPosition(logo.x, getHorizontalPortalMetrics(logo))
+          : clamp(logo.x, bounds.minimumX, bounds.maximumX);
         const maximumY = bounds.maximumY;
 
         if (logo.y > maximumY) {
@@ -2346,6 +3047,7 @@
     }
     if (!state.gravityEnabled) {
       logos.forEach((logo) => constrainLogoToWindow(logo, inset));
+      stabilizeFloatingLogos(inset);
     }
     if (state.gravityEnabled && state.matterEngine) {
       setupRigidBodyPhysics(inset, viewport);
@@ -3173,12 +3875,14 @@
     }
     logo.gravityThrowActive = false;
     logo.gravityEdgeReboundFrames = 0;
+    const pointer = getPointerWorldPoint(event);
+
     state.matterDragConstraint = Matter.Constraint.create({
       bodyB: body,
       damping: 0.16,
       length: 0,
-      pointA: { x: event.clientX, y: event.clientY },
-      pointB: { x: event.clientX - body.position.x, y: event.clientY - body.position.y },
+      pointA: { x: pointer.x, y: pointer.y },
+      pointB: { x: pointer.x - body.position.x, y: pointer.y - body.position.y },
       stiffness: 0.35,
     });
     Matter.World.add(state.matterEngine.world, state.matterDragConstraint);
@@ -3189,8 +3893,10 @@
 
   function moveRigidDrag(event) {
     if (state.matterDragConstraint) {
-      state.matterDragConstraint.pointA.x = event.clientX;
-      state.matterDragConstraint.pointA.y = event.clientY;
+      const pointer = getPointerWorldPoint(event);
+
+      state.matterDragConstraint.pointA.x = pointer.x;
+      state.matterDragConstraint.pointA.y = pointer.y;
     }
   }
 
@@ -3248,36 +3954,80 @@
 
   // Moves one coordinate and reflects it from its permitted edges.
   function advanceAxis(position, velocity, distance, minimum, maximum) {
-    if (minimum === maximum) {
-      return { collided: false, position: minimum, velocity };
+    if (!Number.isFinite(position) || !Number.isFinite(velocity) || !Number.isFinite(distance)
+      || !Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum >= maximum) {
+      return {
+        collided: false,
+        position: Number.isFinite(minimum) ? minimum : 0,
+        velocity: Number.isFinite(velocity) ? velocity : 0,
+      };
     }
-    let nextPosition = position + (velocity * distance);
-    let nextVelocity = velocity;
-    let collided = false;
+    const range = maximum - minimum;
+    const period = range * 2;
+    const unboundedPosition = position + (velocity * distance);
+    const phase = ((unboundedPosition - minimum) % period + period) % period;
+    const nextPosition = phase <= range
+      ? minimum + phase
+      : maximum - (phase - range);
+    const nextVelocity = phase <= range ? velocity : -velocity;
 
-    if (nextPosition < minimum) {
-      nextPosition = minimum + (minimum - nextPosition);
-      nextVelocity = Math.abs(nextVelocity);
-      collided = true;
-    } else if (nextPosition > maximum) {
-      nextPosition = maximum - (nextPosition - maximum);
-      nextVelocity = -Math.abs(nextVelocity);
-      collided = true;
+    return {
+      collided: Math.abs(unboundedPosition - nextPosition) > 0.001,
+      position: nextPosition,
+      velocity: nextVelocity,
+    };
+  }
+
+  // Finds the nearest equivalent portal coordinate within the current legal travel interval.
+  function wrapPortalPosition(position, portal) {
+    if (!Number.isFinite(position) || !Number.isFinite(portal.period) || portal.period <= 0) {
+      return portal.leftExit;
     }
-    return { collided, position: nextPosition, velocity: nextVelocity };
+    const minimumShift = Math.ceil((portal.leftExit - position) / portal.period);
+    const maximumShift = Math.floor((portal.rightExit - position) / portal.period);
+
+    if (minimumShift <= maximumShift) {
+      const nearestShift = clamp(0, minimumShift, maximumShift);
+
+      return position + (nearestShift * portal.period);
+    }
+    return clamp(position, portal.leftExit, portal.rightExit);
   }
 
   // Lets the primary piece exit completely, then continues its linked counterpart from the far edge.
   function advancePortalAxis(logo, distance) {
     const portal = getHorizontalPortalMetrics(logo);
-    let position = logo.x + (logo.velocityX * distance);
+    const unboundedPosition = logo.x + (logo.velocityX * distance);
 
-    if (logo.velocityX >= 0 && position > portal.rightExit) {
-      position -= portal.period;
-    } else if (logo.velocityX < 0 && position < portal.leftExit) {
-      position += portal.period;
+    return {
+      collided: false,
+      position: wrapPortalPosition(unboundedPosition, portal),
+      velocity: logo.velocityX,
+    };
+  }
+
+  // The sole floating-mode entry point for angular momentum. A held logo receives its impulse
+  // directly as a small pose change because the pointer owns its position; released logos keep
+  // the same impulse as angular velocity for the animation loop to carry forward.
+  function applyAngularImpulse(logo, impulse) {
+    if (!Number.isFinite(impulse) || impulse === 0) {
+      return;
     }
-    return { collided: false, position, velocity: logo.velocityX };
+    if (!state.gravityEnabled && logo === state.draggedLogo) {
+      state.dragAngle = clamp(
+        logo.angle + (impulse * CONFIG.dragImpactAngleScale),
+        -CONFIG.floatRotationLimit,
+        CONFIG.floatRotationLimit,
+      );
+      logo.angle = state.dragAngle;
+      logo.angularVelocity = 0;
+      return;
+    }
+    logo.angularVelocity = clamp(
+      logo.angularVelocity + impulse,
+      -CONFIG.floatMaximumAngularVelocity,
+      CONFIG.floatMaximumAngularVelocity,
+    );
   }
 
   // A glancing wall impact transfers some of the tangential travel into a short, visible turn.
@@ -3285,13 +4035,18 @@
     if (!hitVerticalWall && !hitHorizontalWall) {
       return;
     }
+    let spin = 0;
+
     if (hitVerticalWall) {
-      logo.angularVelocity += logo.velocityY * CONFIG.wallRotationImpactScale;
+      spin += logo.velocityY * CONFIG.wallRotationImpactScale;
+      // A nearly level left/right bounce still needs a light visible turn. The reflected x
+      // direction provides a stable sign without adding random rotation at the portal seam.
+      spin += (Math.sign(logo.velocityX) || logo.axisNudgeSign) * CONFIG.wallRotationMinimumSpin;
     }
     if (hitHorizontalWall) {
-      logo.angularVelocity -= logo.velocityX * CONFIG.wallRotationImpactScale;
+      spin -= logo.velocityX * CONFIG.wallRotationImpactScale;
     }
-    logo.angularVelocity *= 0.65;
+    applyAngularImpulse(logo, spin * 0.65);
   }
 
   // Returns the additional visual height introduced by rotating a rectangular wordmark.
@@ -3412,7 +4167,12 @@
 
   // Keeps a rotated logo's actual visible outline within every viewport edge in either mode.
   function constrainLogoToWindow(logo, inset) {
-    constrainGravityRotation(logo, inset);
+    // Gravity uses a rigid body that must always fit in its physical world. Floating marks use
+    // alpha-derived travel bounds instead; applying the gravity limiter here was flattening
+    // legitimate portal-mode turns immediately after an impact.
+    if (state.gravityEnabled) {
+      constrainGravityRotation(logo, inset);
+    }
     const bounds = state.gravityEnabled
       ? getGravityBounds(logo, inset)
       : getAlphaTravelBounds(logo, inset);
@@ -3422,12 +4182,7 @@
     if (!state.gravityEnabled && usesHorizontalPortal()) {
       const portal = getHorizontalPortalMetrics(logo);
 
-      while (logo.x > portal.rightExit) {
-        logo.x -= portal.period;
-      }
-      while (logo.x < portal.leftExit) {
-        logo.x += portal.period;
-      }
+      logo.x = wrapPortalPosition(logo.x, portal);
     } else {
       logo.x = clamp(logo.x, bounds.minimumX, bounds.maximumX);
     }
@@ -3436,13 +4191,117 @@
       logo.velocityX = state.gravityEnabled
         ? 0
         : (previousX < bounds.minimumX ? Math.abs(logo.velocityX) : -Math.abs(logo.velocityX));
-      logo.angularVelocity = 0;
+      if (state.gravityEnabled) {
+        logo.angularVelocity = 0;
+      } else {
+        applyWallSpin(logo, true, false);
+      }
     }
     if (logo.y !== previousY) {
       logo.velocityY = state.gravityEnabled
         ? 0
         : (previousY < bounds.minimumY ? Math.abs(logo.velocityY) : -Math.abs(logo.velocityY));
+      if (state.gravityEnabled) {
+        logo.angularVelocity = 0;
+      } else {
+        applyWallSpin(logo, false, true);
+      }
+    }
+  }
+
+  function hasFiniteLogoState(logo) {
+    return [
+      logo.angle,
+      logo.angularVelocity,
+      logo.height,
+      logo.velocityX,
+      logo.velocityY,
+      logo.width,
+      logo.x,
+      logo.y,
+    ].every(Number.isFinite) && logo.width > 0 && logo.height > 0;
+  }
+
+  // Saves only states that are fully drawable and collision-free, giving recovery a local,
+  // continuous fallback instead of a random re-placement.
+  function rememberStableLogoPose(logo) {
+    logo.lastStablePose = {
+      angle: logo.angle,
+      angularVelocity: logo.angularVelocity,
+      velocityX: logo.velocityX,
+      velocityY: logo.velocityY,
+      x: logo.x,
+      y: logo.y,
+    };
+  }
+
+  // Restores one mark to its own most recent valid pose, then makes the smallest correction
+  // required by the current viewport. This handles malformed touch input and resize edge cases.
+  function restoreStableLogoPose(logo, inset) {
+    const pose = logo.lastStablePose;
+
+    if (pose) {
+      logo.angle = pose.angle;
+      logo.angularVelocity = pose.angularVelocity;
+      logo.velocityX = pose.velocityX;
+      logo.velocityY = pose.velocityY;
+      logo.x = pose.x;
+      logo.y = pose.y;
+    } else {
+      const bounds = getAlphaTravelBounds(logo, inset);
+
+      logo.angle = 0;
       logo.angularVelocity = 0;
+      logo.x = (bounds.minimumX + bounds.maximumX) / 2;
+      logo.y = (bounds.minimumY + bounds.maximumY) / 2;
+      logo.velocityX = 0;
+      logo.velocityY = 0;
+    }
+    constrainLogoToWindow(logo, inset);
+  }
+
+  // Applies the continuity contract after any direct manipulation, autonomous motion, or resize:
+  // a floating logo always has finite geometry, legal bounds, and a non-overlapping stable pose.
+  function stabilizeFloatingLogos(inset) {
+    if (!state.initialized || state.gravityEnabled) {
+      return;
+    }
+    logos.forEach((logo) => {
+      if (!hasFiniteLogoState(logo)) {
+        restoreStableLogoPose(logo, inset);
+      } else {
+        constrainLogoToWindow(logo, inset);
+      }
+      resolveHeaderObstacleCollisions(logo);
+    });
+
+    for (let iteration = 0; iteration < CONFIG.collisionIterations * 2; iteration += 1) {
+      const hasOverlap = logos.some((first, index) => logos.slice(index + 1).some(
+        (second) => Boolean(getLogoCollision(first, second)),
+      ));
+
+      if (!hasOverlap) {
+        logos.forEach(rememberStableLogoPose);
+        return;
+      }
+      resolveCollisions(inset);
+      logos.forEach((logo) => constrainLogoToWindow(logo, inset));
+    }
+
+    // A pathological drag can leave two marks with no valid incremental separation. Restore the
+    // non-dragged mark first, retaining the user's active mark and avoiding a global reset.
+    const first = logos[0];
+    const second = logos[1];
+
+    if (first && second && getLogoCollision(first, second)) {
+      restoreStableLogoPose(state.draggedLogo === first ? second : first, inset);
+      resolveCollisions(inset);
+      logos.forEach((logo) => constrainLogoToWindow(logo, inset));
+    }
+    if (!logos.some((first, index) => logos.slice(index + 1).some(
+      (second) => Boolean(getLogoCollision(first, second)),
+    ))) {
+      logos.forEach(rememberStableLogoPose);
     }
   }
 
@@ -3520,17 +4379,27 @@
   // Advances one logo within its measured window boundaries.
   function advanceLogo(logo, elapsed, inset) {
     settleLogoMomentum(logo, elapsed);
-    const bounds = getAlphaTravelBounds(logo, inset);
-    const horizontal = usesHorizontalPortal()
-      ? advancePortalAxis(logo, elapsed)
-      : advanceAxis(logo.x, logo.velocityX, elapsed, bounds.minimumX, bounds.maximumX);
-    const vertical = advanceAxis(logo.y, logo.velocityY, elapsed, bounds.minimumY, bounds.maximumY);
+    const maximumTravel = Math.max(
+      Math.abs(logo.velocityX * elapsed),
+      Math.abs(logo.velocityY * elapsed),
+    );
+    const steps = clamp(Math.ceil(maximumTravel / 4), 1, 16);
+    const stepDuration = elapsed / steps;
 
-    logo.x = horizontal.position;
-    logo.y = vertical.position;
-    logo.velocityX = horizontal.velocity;
-    logo.velocityY = vertical.velocity;
-    applyWallSpin(logo, horizontal.collided, vertical.collided);
+    for (let step = 0; step < steps; step += 1) {
+      const bounds = getAlphaTravelBounds(logo, inset);
+      const horizontal = usesHorizontalPortal()
+        ? advancePortalAxis(logo, stepDuration)
+        : advanceAxis(logo.x, logo.velocityX, stepDuration, bounds.minimumX, bounds.maximumX);
+      const vertical = advanceAxis(logo.y, logo.velocityY, stepDuration, bounds.minimumY, bounds.maximumY);
+
+      logo.x = horizontal.position;
+      logo.y = vertical.position;
+      logo.velocityX = horizontal.velocity;
+      logo.velocityY = vertical.velocity;
+      applyWallSpin(logo, horizontal.collided, vertical.collided);
+      resolveHeaderObstacleCollisions(logo);
+    }
   }
 
   // Lets gravity pull a released mark to the floor without any autonomous cruising force.
@@ -3698,30 +4567,82 @@
     logo.throwSpeed = clamp(speed, CONFIG.minimumMomentumSpeed, CONFIG.throwMaximumSpeed);
   }
 
-  // Converts an off-center impact into opposing angular motion around each logo's center.
-  function applyCollisionSpin(first, second, contactX, contactY, normalX, normalY, impulse) {
+  // Turns a rendered contact into a bounded, lightweight rotational response. A centered hit
+  // still gets a subtle twist, which keeps portal-copy impacts from looking mechanically flat.
+  function getImpactSpinContribution(
+    logo,
+    contactX,
+    contactY,
+    normalX,
+    normalY,
+    impulse,
+    horizontalOffset = 0,
+  ) {
+    if (!Number.isFinite(impulse) || impulse <= 0) {
+      return 0;
+    }
+    const offsetX = (contactX - (logo.x + horizontalOffset + (logo.width / 2)))
+      / Math.max(logo.width, 1);
+    const offsetY = (contactY - (logo.y + (logo.height / 2))) / Math.max(logo.height, 1);
+    const lever = (offsetX * normalY) - (offsetY * normalX);
+    const tangentialSpeed = (logo.velocityX * -normalY) + (logo.velocityY * normalX);
+    const direction = Math.sign(lever)
+      || Math.sign(tangentialSpeed)
+      || (logo.element.dataset.logo === "alex" ? 1 : -1);
+    const minimumSpin = clamp(impulse * CONFIG.minimumImpactSpinScale, 2, 12);
+
+    return (lever * impulse * CONFIG.rotationImpactScale) + (direction * minimumSpin);
+  }
+
+  // Converts an impact into opposing angular motion around the visible centers of both logos.
+  function applyCollisionSpin(
+    first,
+    second,
+    contactX,
+    contactY,
+    normalX,
+    normalY,
+    impulse,
+    firstHorizontalOffset = 0,
+    secondHorizontalOffset = 0,
+  ) {
     if (impulse <= 0) {
       return;
     }
-    const getLever = (logo) => {
-      const offsetX = (contactX - (logo.x + (logo.width / 2))) / Math.max(logo.width, 1);
-      const offsetY = (contactY - (logo.y + (logo.height / 2))) / Math.max(logo.height, 1);
-
-      return (offsetX * normalY) - (offsetY * normalX);
-    };
-    const firstSpin = getLever(first) * impulse * CONFIG.rotationImpactScale;
-    const secondSpin = getLever(second) * impulse * CONFIG.rotationImpactScale;
-
-    first.angularVelocity = clamp(
-      first.angularVelocity - firstSpin,
-      -CONFIG.floatMaximumAngularVelocity,
-      CONFIG.floatMaximumAngularVelocity,
+    const spinImpulse = impulse * CONFIG.logoCollisionSpinScale;
+    const firstSpin = getImpactSpinContribution(
+      first,
+      contactX,
+      contactY,
+      normalX,
+      normalY,
+      spinImpulse,
+      firstHorizontalOffset,
     );
-    second.angularVelocity = clamp(
-      second.angularVelocity + secondSpin,
-      -CONFIG.floatMaximumAngularVelocity,
-      CONFIG.floatMaximumAngularVelocity,
+    const secondSpin = getImpactSpinContribution(
+      second,
+      contactX,
+      contactY,
+      normalX,
+      normalY,
+      spinImpulse,
+      secondHorizontalOffset,
     );
+
+    applyAngularImpulse(first, -firstSpin);
+    applyAngularImpulse(second, secondSpin);
+  }
+
+  // Applies a collision correction in the same continuous horizontal space used by portal
+  // rendering. A visible clone can therefore be separated without snapping its primary piece
+  // through an unrelated edge of the world.
+  function displaceLogoWithinBounds(logo, distanceX, distanceY, bounds) {
+    const nextX = logo.x + distanceX;
+
+    logo.x = !state.gravityEnabled && usesHorizontalPortal()
+      ? wrapPortalPosition(nextX, getHorizontalPortalMetrics(logo))
+      : clamp(nextX, bounds.minimumX, bounds.maximumX);
+    logo.y = clamp(logo.y + distanceY, bounds.minimumY, bounds.maximumY);
   }
 
   // Separates two logos and applies an equal-mass elastic impulse along their contact side.
@@ -3746,26 +4667,30 @@
       redirectDragCollision(dragged, other);
       const direction = dragged === first ? 1 : -1;
       const otherBounds = other === first ? firstBounds : secondBounds;
-
-      other.x = clamp(
-        other.x + (normalX * overlap * direction),
-        otherBounds.minimumX,
-        otherBounds.maximumX,
+      const dragImpact = clamp(
+        Math.hypot(state.dragVelocityX, state.dragVelocityY) * CONFIG.floatingDragImpactSpeedScale,
+        CONFIG.floatingDragImpactMinimumSpeed,
+        CONFIG.throwMaximumSpeed,
       );
-      other.y = clamp(
-        other.y + (normalY * overlap * direction),
-        otherBounds.minimumY,
-        otherBounds.maximumY,
+      applyCollisionSpin(
+        first,
+        second,
+        contactX,
+        contactY,
+        normalX,
+        normalY,
+        dragImpact,
+        collision.firstHorizontalOffset,
+        collision.secondHorizontalOffset,
       );
+      displaceLogoWithinBounds(other, normalX * overlap * direction, normalY * overlap * direction, otherBounds);
       return;
     }
 
     const separation = (overlap / 2) + 0.05;
 
-    first.x = clamp(first.x - (normalX * separation), firstBounds.minimumX, firstBounds.maximumX);
-    first.y = clamp(first.y - (normalY * separation), firstBounds.minimumY, firstBounds.maximumY);
-    second.x = clamp(second.x + (normalX * separation), secondBounds.minimumX, secondBounds.maximumX);
-    second.y = clamp(second.y + (normalY * separation), secondBounds.minimumY, secondBounds.maximumY);
+    displaceLogoWithinBounds(first, -normalX * separation, -normalY * separation, firstBounds);
+    displaceLogoWithinBounds(second, normalX * separation, normalY * separation, secondBounds);
 
     const relativeX = first.velocityX - second.velocityX;
     const relativeY = first.velocityY - second.velocityY;
@@ -3827,6 +4752,8 @@
           normalX,
           normalY,
           collisionImpulse,
+          collision.firstHorizontalOffset,
+          collision.secondHorizontalOffset,
         );
       }
     }
@@ -4022,9 +4949,29 @@
     state.dragMovementX = 0;
     state.dragMovementY = 0;
     logo.element.classList.remove(CLASSES.dragging);
+    logo.portalElement?.classList.remove(CLASSES.dragging);
     if (pointerId !== null && logo.element.hasPointerCapture?.(pointerId)) {
       logo.element.releasePointerCapture?.(pointerId);
     }
+  }
+
+  // A held mark rotates around the user's grab point rather than being artificially levelled on
+  // every pointer event. The angle remains bounded and ownership stays with the active pointer.
+  function updateHeldLogoRotation(logo, movementX, movementY) {
+    const grabOffsetX = (state.dragGrabOffsetX - (logo.width / 2)) / Math.max(logo.width, 1);
+    const grabOffsetY = (state.dragGrabOffsetY - (logo.height / 2)) / Math.max(logo.height, 1);
+    const turn = ((grabOffsetX * movementY) - (grabOffsetY * movementX))
+      * CONFIG.dragRotationScale;
+
+    if (Number.isFinite(turn)) {
+      state.dragAngle = clamp(
+        state.dragAngle + turn,
+        -CONFIG.floatRotationLimit,
+        CONFIG.floatRotationLimit,
+      );
+    }
+    logo.angle = state.dragAngle;
+    logo.angularVelocity = 0;
   }
 
   function isPointerOutsideViewport(event) {
@@ -4032,6 +4979,15 @@
       || event.clientY < 0
       || event.clientX > window.innerWidth
       || event.clientY > window.innerHeight;
+  }
+
+  // Physics positions are document-space values; pointer events are viewport-space values.
+  // Convert at the boundary so scrolling cannot change a held logo's grab point.
+  function getPointerWorldPoint(event) {
+    return {
+      x: event.clientX,
+      y: event.clientY,
+    };
   }
 
   // Leaving the viewport ends the grab cleanly rather than letting a captured pointer fling a logo.
@@ -4058,13 +5014,19 @@
     const bounds = pointerElement.getBoundingClientRect();
     const portalOffsetX = Number(pointerElement.dataset.portalOffsetX) || 0;
 
+    if (![bounds.left, bounds.top, event.clientX, event.clientY, portalOffsetX].every(Number.isFinite)) {
+      return;
+    }
+
     event.preventDefault();
     state.draggedLogo = logo;
     state.dragPointerId = event.pointerId;
     state.dragPointerType = event.pointerType;
     state.dragHasMoved = false;
-    state.dragOffsetX = event.clientX - bounds.left + portalOffsetX;
-    state.dragOffsetY = event.clientY - bounds.top;
+    state.dragGrabOffsetX = event.clientX - bounds.left;
+    state.dragGrabOffsetY = event.clientY - bounds.top;
+    state.dragOffsetX = state.dragGrabOffsetX + portalOffsetX;
+    state.dragOffsetY = state.dragGrabOffsetY;
     state.dragStartX = event.clientX;
     state.dragStartY = event.clientY;
     state.dragVelocityX = 0;
@@ -4078,6 +5040,7 @@
     state.dragAngle = body ? body.angle * (180 / Math.PI) : logo.angle;
     recordDragSample(event);
     logo.element.classList.add(CLASSES.dragging);
+    logo.portalElement?.classList.add(CLASSES.dragging);
     logo.element.setPointerCapture?.(event.pointerId);
     if (state.gravityEnabled && state.matterEngine) {
       startRigidDrag(logo, event);
@@ -4109,9 +5072,18 @@
     if (!state.gravityEnabled) {
       const inset = getInset();
       const other = logos.find((candidate) => candidate !== logo);
-      const requestedX = event.clientX - state.dragOffsetX;
-      const requestedY = event.clientY - state.dragOffsetY;
+      const pointer = getPointerWorldPoint(event);
+      const requestedX = pointer.x - state.dragOffsetX;
+      const requestedY = pointer.y - state.dragOffsetY;
+
+      if (!Number.isFinite(requestedX) || !Number.isFinite(requestedY)) {
+        releaseLogoOutsideViewport(logo);
+        return;
+      }
       const progress = getStrictDragProgress(logo, other, requestedX, requestedY, inset);
+      const requestedCollision = progress < 0.999
+        ? getRequestedDragCollision(logo, other, requestedX, requestedY)
+        : null;
       const movementX = (requestedX - logo.x) * progress;
       const movementY = (requestedY - logo.y) * progress;
 
@@ -4126,8 +5098,14 @@
       }
       logo.x += movementX;
       logo.y += movementY;
-      logo.angle = state.dragAngle;
-      logo.angularVelocity = 0;
+      updateHeldLogoRotation(logo, movementX, movementY);
+      if (requestedCollision) {
+        // Keep the held face at the exact alpha-safe contact point and transfer the attempted
+        // movement to the other mark. Moving both positions together here can overshoot that
+        // boundary, forcing the later solver to pull them apart and creating visible jitter.
+        redirectDragCollision(logo, other);
+      }
+      stabilizeFloatingLogos(inset);
       renderLogos();
       return;
     }
@@ -4140,8 +5118,9 @@
         minimumX: inset,
         minimumY: inset,
       };
-    const nextX = clamp(event.clientX - state.dragOffsetX, bounds.minimumX, bounds.maximumX);
-    const nextY = clamp(event.clientY - state.dragOffsetY, bounds.minimumY, bounds.maximumY);
+    const pointer = getPointerWorldPoint(event);
+    const nextX = clamp(pointer.x - state.dragOffsetX, bounds.minimumX, bounds.maximumX);
+    const nextY = clamp(pointer.y - state.dragOffsetY, bounds.minimumY, bounds.maximumY);
     const other = logos.find((candidate) => candidate !== logo);
     const collisionProgress = other
       ? (state.gravityEnabled
@@ -4221,7 +5200,7 @@
       ? CONFIG.mobileThrowRecoveryDuration
       : CONFIG.throwRecoveryDuration;
 
-    if (swipeSpeed === 0) {
+    if (!Number.isFinite(swipeSpeed) || swipeSpeed <= 0) {
       return;
     }
     const speed = clamp(
@@ -4232,11 +5211,18 @@
 
     logo.velocityX = (state.dragVelocityX / swipeSpeed) * speed;
     logo.velocityY = (state.dragVelocityY / swipeSpeed) * speed;
-    const grabOffsetX = (state.dragOffsetX - (logo.width / 2)) / Math.max(logo.width, 1);
-    const grabOffsetY = (state.dragOffsetY - (logo.height / 2)) / Math.max(logo.height, 1);
-
-    logo.angularVelocity += ((grabOffsetX * logo.velocityY) - (grabOffsetY * logo.velocityX))
+    const grabOffsetX = (state.dragGrabOffsetX - (logo.width / 2)) / Math.max(logo.width, 1);
+    const grabOffsetY = (state.dragGrabOffsetY - (logo.height / 2)) / Math.max(logo.height, 1);
+    const offCenterSpin = ((grabOffsetX * logo.velocityY) - (grabOffsetY * logo.velocityX))
       * CONFIG.rotationThrowScale;
+    const flickDirection = Math.sign(offCenterSpin)
+      || Math.sign(logo.velocityX - logo.velocityY)
+      || (logo.element.dataset.logo === "alex" ? 1 : -1);
+    const minimumThrowSpin = clamp(speed * CONFIG.minimumThrowSpinScale, 4, 16);
+
+    // A centered grab still has a tangible flick direction; without this floor a large class of
+    // portal throws was mathematically forced to remain perfectly level.
+    applyAngularImpulse(logo, offCenterSpin + (flickDirection * minimumThrowSpin));
     if (!state.gravityEnabled) {
       logo.throwDuration = recoveryDuration;
       logo.throwRecoveryDuration = recoveryDuration;
@@ -4259,14 +5245,21 @@
     }
   }
 
-  // Runs one transform-only animation frame for both logo pieces.
+  // Advance the document before sizing the logo playground for the same paint.
   function animate(timestamp) {
-    if (state.needsMeasure) {
-      measure();
+    if (page.move) {
+      paintPageMove(timestamp);
+    }
+    if (siteHeader?.classList.contains("is-menu-open")) {
+      refreshHeaderObstacles();
     }
     const elapsed = state.lastTimestamp
       ? Math.min((timestamp - state.lastTimestamp) / 1000, CONFIG.maximumFrameDelta)
       : 0;
+    if (state.needsMeasure) {
+      measure();
+    }
+    updateScrollContainment();
     const inset = getInset();
 
     if (state.gravityEnabled && state.matterEngine) {
@@ -4291,6 +5284,9 @@
       }
     });
     resolveCollisions(inset);
+    if (!state.gravityEnabled) {
+      logos.forEach(resolveHeaderObstacleCollisions);
+    }
     if (state.gravityEnabled) {
       logos.forEach((logo) => constrainGravityLogoToFloor(logo, inset));
       logos.forEach((logo) => applyGravityWeight(logo, elapsed, inset));
@@ -4312,6 +5308,7 @@
     }
     logos.forEach((logo) => constrainLogoToWindow(logo, inset));
     if (!state.gravityEnabled) {
+      stabilizeFloatingLogos(inset);
       logos.forEach((logo) => {
         if (logo !== state.draggedLogo) {
           maintainLogoCruise(logo);
@@ -4326,14 +5323,17 @@
 
   // Starts motion only when animation is supported and permitted.
   function start() {
-    if (!logos.length || state.frame !== null || prefersReducedMotion()
+    if (!logos.length || state.readerIdea || state.frame !== null || prefersReducedMotion()
       || !("requestAnimationFrame" in window)) {
       return;
     }
     if (state.needsMeasure) {
       measure();
     }
-    logos.forEach((logo) => logo.element.classList.add(CLASSES.moving));
+    logos.forEach((logo) => {
+      logo.element.classList.add(CLASSES.moving);
+      logo.portalElement?.classList.add(CLASSES.moving);
+    });
     state.lastTimestamp = 0;
     state.frame = window.requestAnimationFrame(animate);
   }
@@ -4345,7 +5345,10 @@
     }
     window.cancelAnimationFrame(state.frame);
     state.frame = null;
-    logos.forEach((logo) => logo.element.classList.remove(CLASSES.moving));
+    logos.forEach((logo) => {
+      logo.element.classList.remove(CLASSES.moving);
+      logo.portalElement?.classList.remove(CLASSES.moving);
+    });
   }
 
   // Schedules fresh dimensions after the viewport or art size changes.
@@ -4360,7 +5363,19 @@
   // Resets an open preview before a new viewport layout is measured.
   function handleViewportResize() {
     resetNavigationPreviewImmediately();
+    measurePage();
     scheduleMeasure();
+  }
+
+  function handleScrollContainment() {
+    syncActiveContentSection();
+    state.scrollContainmentDirty = true;
+    if (prefersReducedMotion()) {
+      updateScrollContainment();
+      renderLogos();
+      return;
+    }
+    start();
   }
 
   // Pauses background animation work when the page is hidden.
@@ -4375,6 +5390,9 @@
   // Applies the current motion preference without leaving a running loop behind.
   function handleMotionPreferenceChange() {
     if (prefersReducedMotion()) {
+      if (page.move) {
+        goToSection(page.move.index, true);
+      }
       stop();
       return;
     }
@@ -4384,18 +5402,34 @@
   // Wires layout, image, visibility, and motion-preference events.
   function wireEvents() {
     window.addEventListener("resize", handleViewportResize, { passive: true });
+    window.addEventListener("scroll", handleScrollContainment, { passive: true });
+    window.addEventListener("wheel", handleHomepageWheel, { passive: false });
+    window.addEventListener("touchstart", handleHomepageTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleHomepageTouchMove, { passive: false });
+    window.addEventListener("touchend", handleHomepageTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", cancelPageTouch, { passive: true });
+    window.addEventListener("popstate", handleReaderHistory);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     document.addEventListener("keydown", handleKeydown);
     document.addEventListener("pointerdown", handleDocumentPointerDown);
     document.addEventListener("gesturestart", preventZoomGesture, { passive: false });
     document.addEventListener("gesturechange", preventZoomGesture, { passive: false });
     menuControl?.addEventListener("click", toggleMobileMenu);
-    siteMenu?.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", closeMobileMenu);
+    siteHeader?.querySelector(".site-wordmark").addEventListener("click", (event) => {
+      event.preventDefault();
+      closeMobileMenu();
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      goToSection(0);
     });
+    siteMenu?.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", handleSiteMenuClick);
+    });
+    caseStudyCards.forEach((card) => card.addEventListener("click", openCaseStudyFromCard));
+    contactForm?.addEventListener("submit", handleContactFormSubmit);
+    caseStudyBack?.addEventListener("click", returnFromCaseStudy);
+    caseStudyNext?.addEventListener("click", showNextCaseStudy);
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", handleViewportResize, { passive: true });
-      window.visualViewport.addEventListener("scroll", scheduleMeasure, { passive: true });
     }
     navigationButtons.forEach((button) => {
       button.addEventListener("pointerenter", handleNavigationPointerEnter);
@@ -4426,6 +5460,8 @@
       const observer = new ResizeObserver(scheduleMeasure);
 
       logos.forEach((logo) => observer.observe(logo.element));
+      const pageObserver = new ResizeObserver(measurePage);
+      pageObserver.observe(homepageMain);
     }
     if ("addEventListener" in reducedMotionQuery) {
       reducedMotionQuery.addEventListener("change", handleMotionPreferenceChange);
@@ -4439,13 +5475,26 @@
     if (!logos.length) {
       return;
     }
+    restoreLandingScrollPosition();
     createPortalCopies();
     wireEvents();
     fitNavigationLabels();
-    document.fonts?.ready?.then(fitNavigationLabels);
+    document.fonts?.ready?.then(() => {
+      fitNavigationLabels();
+      refreshHeaderObstacles();
+      measurePage();
+    });
     logos.forEach(prepareLogoCollisionRegions);
+    measurePage();
     measure();
-    start();
+    const initialReaderIdea = getReaderIdeaFromHash();
+
+    if (initialReaderIdea) {
+      showCaseStudy(initialReaderIdea);
+    } else {
+      goToSection(page.sections.indexOf(window.location.hash.slice(1)), true);
+      start();
+    }
   }
 
   init();
