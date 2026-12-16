@@ -16,13 +16,14 @@
     <link rel="icon" href="assets/favicon-karla.svg" sizes="any" type="image/svg+xml">
     <link rel="icon" href="assets/favicon-karla-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="assets/favicon-karla-192.png" sizes="192x192">
-    <link rel="stylesheet" href="css/styles.css?v=portfolio-89">
+    <link rel="stylesheet" href="css/styles.css?v=portfolio-90">
     <script>
       if ("scrollRestoration" in history) {
         history.scrollRestoration = "manual";
       }
     </script>
-    <script src="js/main.js?v=portfolio-162" defer></script>
+    <script src="js/main.js?v=portfolio-164" defer></script>
+    <script src="js/social-physics.js?v=1" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -36,7 +37,7 @@
   <body>
     <div class="header-surface" aria-hidden="true"></div>
     <header class="site-header">
-      <a class="site-wordmark" href="#home" aria-label="Alex Schenk home">Alex Schenk — Strategist</a>
+      <a class="site-wordmark" href="#home" aria-label="Alex Schenk home"><strong>Alex Schenk</strong><span>Strategist</span></a>
       <nav class="site-menu" id="primary-navigation" aria-label="Primary navigation">
         <a href="#ideas" data-section-link="ideas"><span>Ideas</span></a>
         <a href="#about" data-section-link="about"><span>About</span></a>
@@ -64,6 +65,7 @@
 
       <section class="content-section project-feature project-law" id="ideas" data-content-section data-menu-section="ideas" aria-labelledby="law-title">
         <a class="project-link" href="#case-study=idea-1" data-idea-card="idea-1" aria-describedby="law-premise">
+          <p class="project-entity">Melone Hatley P.C.</p>
           <h1 id="law-title">Divorce<br>isn’t <span>DIY.</span></h1>
           <div class="feature-art law-art" aria-hidden="true">
             <div class="law-proof"><span>You can cut<br>your own hair.</span><span>You can do<br>your own divorce.</span><strong>We don’t<br>recommend<br>either.</strong></div>
@@ -76,6 +78,7 @@
 
       <section class="content-section project-feature project-wiki" id="wikipedia" data-content-section data-menu-section="ideas" aria-labelledby="wiki-title">
         <a class="project-link" href="#case-study=idea-2" data-idea-card="idea-2" aria-describedby="wiki-premise">
+          <p class="project-entity">Wikipedia</p>
           <h1 id="wiki-title">The case for<br>going <em>deeper.</em></h1>
           <div class="feature-art wiki-art" aria-hidden="true">
             <div class="paper paper-back"><span>Curiosity</span><i></i><i></i><i></i></div>
@@ -89,6 +92,7 @@
 
       <section class="content-section project-feature project-band" id="phrases" data-content-section data-menu-section="ideas" aria-labelledby="band-title">
         <a class="project-link" href="#case-study=idea-3" data-idea-card="idea-3" aria-describedby="band-premise">
+          <p class="project-entity">PHRASES THE BAND</p>
           <h1 id="band-title">PHRASES<br><span>THE BAND</span></h1>
           <div class="feature-art band-art" aria-hidden="true"><span class="band-sun">✳</span><strong>0%<br>too cool<br>for you.</strong><span class="band-rule"></span></div>
           <p class="feature-premise" id="band-premise">Real music, real emotion, and a recognizable world built with my friend Will.</p>
@@ -100,7 +104,7 @@
         <div class="about-spread">
           <div class="portrait-placeholder" role="img" aria-label="Placeholder for a portrait of Alex Schenk"><span>Portrait to come.</span></div>
           <div class="about-copy">
-            <h1 id="about-title">Hi,<br>I’m Alex.</h1>
+            <h1 id="about-title">Hi, <br>I’m Alex.</h1>
             <p>I’m a strategist who likes getting to the heart of things—and making something out of what I find.</p>
             <p>By day, I work in digital marketing at Melone Hatley P.C. Beyond the day job, I explore brand ideas and make music with PHRASES THE BAND.</p>
             <a class="resume-link" href="assets/alex-schenk-resume.txt" download>Download resume <span aria-hidden="true">↗</span></a>
@@ -111,7 +115,7 @@
       <section class="content-section contact-section" id="contact" data-content-section aria-labelledby="contact-title">
         <div class="contact-spread">
           <div class="contact-copy">
-            <h1 id="contact-title">Reach out<span>.</span></h1>
+            <h1 id="contact-title">Reach out</h1>
             <a href="mailto:c.alex.schenk@gmail.com">c.alex.schenk@gmail.com</a>
             <a href="tel:+15749044972">574–904–4972</a>
             <div class="contact-socials">
@@ -121,9 +125,8 @@
           </div>
           <form class="contact-form" action="mailto:c.alex.schenk@gmail.com?subject=Portfolio%20inquiry" method="post" enctype="text/plain">
             <label for="contact-message" class="visually-hidden">Your message</label>
-            <textarea id="contact-message" name="message" placeholder="Write me a note…" required aria-describedby="email-help"></textarea>
+            <textarea id="contact-message" name="message" placeholder="Write me a note…" required></textarea>
             <button class="send-control" type="submit" aria-label="Open your email app with this message" title="Open email draft"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m4 13 24-9-9 24-5-10-10-5Zm10 5L28 4" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
-            <small id="email-help">Opens in your email app.</small>
           </form>
         </div>
       </section>

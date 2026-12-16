@@ -158,6 +158,7 @@
     move: null,
     touch: null,
     wheel: null,
+    y: 0, velocity: 0, height: 0, stage: null, track: null, suppressClickUntil: 0,
   };
   const siteMenuLinks = Array.from(siteMenu?.querySelectorAll("[data-section-link]") ?? []);
   const caseStudyReader = document.querySelector(SELECTORS.caseStudyReader);
@@ -180,12 +181,14 @@
   const state = {
     activePage: "",
     activeContentSection: "",
+    readerPositions: {},
+    readerBusy: false,
+    readerPending: null,
     readerHistoryDepth: 0,
     readerIdea: "",
     readerReturnIndex: 0,
     readerReturnFocus: null,
     readerOriginRect: null,
-    readerTransitionTimer: null,
     dragHasMoved: false,
     dragAngle: 0,
     dragGrabOffsetX: 0,
@@ -368,270 +371,357 @@
     };
   }
 
-  // Resolve CSS lengths once per layout change. Unregistered custom properties
-  // can contain clamp()/calc() expressions, so read the computed scroll offsets.
+  // A document-length track owns scroll position; the visible pages share a
+  // clipped viewport. Content geometry never feeds back into scroll destinations.
+  function buildPageStack() {
+    page.stage = document.createElement("div");
+    page.stage.className = "page-stack";
+    page.track = document.createElement("div");
+    page.track.className = "page-track";
+    page.track.setAttribute("aria-hidden", "true");
+    homepageMain.append(page.stage, page.track);
+    contentSections.forEach((section, i) => {
+      section.style.zIndex = String(i + 1);
+      page.stage.append(section);
+    });
+    const arena = document.createElement("div");
+    arena.className = "social-arena";
+    arena.append(document.querySelector(".contact-socials"), document.querySelector(".site-footer"));
+    document.getElementById("contact").append(arena);
+    document.documentElement.classList.add("has-page-stack");
+  }
+
   function measurePage() {
+    if (!page.stage) return;
+    const oldStops = page.stops;
     const oldIndex = nearestStop();
-    const wasAligned = Math.abs(window.scrollY - page.stops[oldIndex]) <= 1;
-    const maxY = Math.max(0, root.scrollHeight - root.clientHeight);
-    const header = siteHeader.getBoundingClientRect().height;
-
-    page.boundary = Number.parseFloat(getComputedStyle(root).scrollPaddingTop)
-      || document.querySelector(".header-surface").getBoundingClientRect().bottom;
-    page.playgroundHeight = Math.max(1, page.boundary - header);
-    page.stops = [0, ...contentSections.map((section) => {
-      if (section.id === "contact") {
-        return maxY;
-      }
-      const top = section.getBoundingClientRect().top + window.scrollY;
-      const preview = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-
-      return clamp(Math.round(top - page.boundary - preview), 0, maxY);
-    })];
-    state.scrollContainmentDirty = true;
-    // Keep the resting section anchored across resizes. A moving page reads
-    // the new target on its next frame. Leave an open form's viewport alone.
-    if (wasAligned && !page.move && !page.touch && !state.readerIdea
-      && !contactForm?.contains(document.activeElement)
-      && Math.abs(window.scrollY - page.stops[oldIndex]) > 1) {
-      window.scrollTo(0, page.stops[oldIndex]);
+    const aligned = !oldStops.length || Math.abs(page.y - oldStops[oldIndex]) < 1;
+    const oldLow = Math.max(0, oldStops.findLastIndex(stop => stop <= page.y));
+    const fraction = oldStops.length ? (page.y - oldStops[oldLow]) /
+      Math.max(1, (oldStops[oldLow + 1] ?? oldStops[oldLow]) - oldStops[oldLow]) : 0;
+    page.boundary = Number.parseFloat(getComputedStyle(root).scrollPaddingTop);
+    page.playgroundHeight = Math.max(1, page.boundary - siteHeader.getBoundingClientRect().height);
+    const hero = document.querySelector(".homepage-canvas").getBoundingClientRect().height;
+    page.height = Math.max(120, root.clientHeight - page.boundary);
+    const first = Math.max(1, Math.ceil(hero - page.boundary));
+    const stride = Math.round(clamp(page.height, 320, 600));
+    page.stops = [0, ...contentSections.map((_, i) => first + i * stride)];
+    page.stage.style.top = page.boundary + "px";
+    page.stage.style.height = page.height + "px";
+    page.track.style.height = Math.max(0, page.stops.at(-1) + root.clientHeight - hero) + "px";
+    if (aligned && !page.move && !page.touch) {
+      page.y = page.stops[oldIndex];
+    } else if (oldStops.length && oldStops.some((v, i) => v !== page.stops[i])) {
+      page.y = page.stops[oldLow] + fraction * ((page.stops[oldLow + 1] ?? page.stops[oldLow]) - page.stops[oldLow]);
+      // Rebase a held gesture, never replay its pre-resize pointer displacement.
+      if (page.touch?.dragging) { page.touch.from = page.y; page.touch.x = page.touch.lastX; page.touch.y = page.touch.lastY; }
+      if (page.wheel) { page.wheel.from = page.y; page.wheel.total = 0; }
+      if (page.gestureBounds) page.gestureBounds = page.gestureBounds.map(value => page.stops[Math.max(0, oldStops.indexOf(value))]);
+      if (page.move?.tracking) page.move.target = page.y;
     }
+    window.scrollTo(0, clamp(page.y, 0, page.stops.at(-1)));
+    state.scrollContainmentDirty = true;
+    paintPageStack();
     syncActiveContentSection();
   }
 
-  function nearestStop() {
-    const y = window.scrollY;
-
+  function nearestStop(y = page.y) {
     return page.stops.reduce((best, stop, i) =>
       Math.abs(stop - y) < Math.abs(page.stops[best] - y) ? i : best, 0);
   }
 
+  function paintPageStack() {
+    if (!page.stage) return;
+    const y = page.gestureBounds ? clamp(page.y, ...page.gestureBounds) : page.y;
+    const extra = page.y - y;
+    const active = nearestStop();
+    const low = Math.max(0, page.stops.findLastIndex(stop => stop <= y + 0.01));
+    contentSections.forEach((section, i) => {
+      const index = i + 1;
+      const start = page.stops[index - 1];
+      const end = page.stops[index];
+      const progress = clamp((y - start) / (end - start), 0, 1);
+      const horizontal = index === 2 || index === 3;
+      let remaining = index === 1 ? Math.max(0, end - y)
+        : (1 - progress) * (horizontal ? root.clientWidth : page.height);
+      const lift = prefersReducedMotion() ? 0 : Math.max(Math.sin(progress * Math.PI), Math.min(0.3, Math.abs(extra) / 75));
+      const visible = index >= Math.max(1, low) && (index === 1 ? y > 0 : progress > 0);
+      section.style.visibility = visible ? "visible" : "hidden";
+      const tilt = index >= 4 ? ` perspective(1800px) rotateX(${-0.75 * lift}deg)` : '';
+      section.style.transform = `translate3d(${horizontal ? remaining : 0}px, ${horizontal ? 0 : remaining}px, 0)${tilt}`;
+      section.style.setProperty("--page-lift", lift.toFixed(4));
+      const heldOrigin = page.touch?.dragging && page.touch.index === index;
+      section.inert = index !== active && !heldOrigin;
+      section.setAttribute("aria-hidden", String(index !== active));
+    });
+    // Only a fresh outward gesture at an endpoint may pull the entire stack.
+    const elastic = y > page.stops.at(-1) ? -(y - page.stops.at(-1)) : 0;
+    page.stage.style.transform = `translate3d(0, ${elastic}px, 0)`;
+    const activeName = page.sections[active] || "home";
+    if (page.stage.dataset.active !== activeName) page.stage.dataset.active = activeName;
+  }
+
   function paintPageMove(now) {
     const move = page.move;
-    const target = page.stops[move.index];
-    move.elapsed += clamp(now - move.last, 0, CONFIG.maximumFrameDelta * 1000);
+    const dt = Math.min(0.04, Math.max(0, (now - move.last) / 1000));
     move.last = now;
-    const t = Math.min(1, move.elapsed / move.duration);
-    // A quick response on the first frame, then zero speed and acceleration
-    // at the destination. CSS smooth scrolling and scroll snap are both off.
-    const eased = 1 - (1 - t) ** 3 * (1 + 2 * t);
-
-    window.scrollTo(0, move.from + (target - move.from) * eased);
-    state.scrollContainmentDirty = true;
-    if (t === 1) {
+    const target = move.tracking ? move.target : page.stops[move.index];
+    // Analytic critically damped spring: preserves velocity on interruption and
+    // remains stable across different frame rates. One writer controls all motion.
+    const omega = move.tracking ? 24 : 13;
+    const difference = page.y - target;
+    const c = page.velocity + omega * difference;
+    const decay = Math.exp(-omega * dt);
+    page.y = target + (difference + c * dt) * decay;
+    page.velocity = (page.velocity - omega * c * dt) * decay;
+    if (!move.tracking && Math.abs(page.y - target) < 0.08 && Math.abs(page.velocity) < 0.8) {
+      page.y = target;
+      page.velocity = 0;
       page.move = null;
-      if (move.queued) {
-        stepPage(move.queued);
-      }
+      page.gestureBounds = null;
     }
+    window.scrollTo(0, clamp(page.y, 0, page.stops.at(-1)));
+    state.scrollContainmentDirty = true;
+    paintPageStack();
+    syncActiveContentSection();
+  }
+
+  function resetPageGesture() {
+    clearTimeout(page.wheel?.timer);
+    page.wheel = null;
+    page.touch = null;
   }
 
   function goToSection(index, instant = false) {
-    if (!Number.isFinite(page.stops[index])) {
-      return;
-    }
-    page.move = null;
-    page.touch = null;
+    if (!Number.isFinite(page.stops[index])) return;
+    resetPageGesture();
+    page.gestureBounds = null;
     setActiveContentSection(page.sections[index]);
-    const from = window.scrollY;
-    const distance = Math.abs(page.stops[index] - from);
-
-    if (instant || prefersReducedMotion() || distance < 1) {
-      window.scrollTo(0, page.stops[index]);
+    if (instant || prefersReducedMotion()) {
+      page.move = null;
+      page.velocity = 0;
+      page.y = page.stops[index];
+      window.scrollTo(0, page.y);
+      state.scrollContainmentDirty = true;
+      paintPageStack();
       return;
     }
-    page.move = {
-      index, from, elapsed: 0, last: performance.now(),
-      duration: clamp(285 + distance * 0.38, 320, 620),
-      queued: 0,
-    };
+    page.move = { index, last: performance.now(), tracking: false };
     start();
   }
 
   function stepPage(direction) {
-    const index = page.move?.index ?? nearestStop();
-    const next = index + direction;
-
-    if (page.move && Math.sign(page.stops[index] - window.scrollY) === direction) {
-      // Remember one distinct follow-up gesture. A reversal takes effect immediately.
-      page.move.queued = direction;
-    } else if (next >= 0 && next < page.stops.length) {
-      goToSection(next);
-    } else if (!page.move && Math.abs(page.stops[index] - window.scrollY) > 1) {
-      goToSection(index);
-    }
+    const index = page.move && !page.move.tracking ? page.move.index : nearestStop();
+    goToSection(clamp(index + direction, 0, page.stops.length - 1));
   }
 
   function handleSiteMenuClick(event) {
     const id = event.currentTarget.dataset.sectionLink;
-
     event.preventDefault();
     closeMobileMenu();
-    if (window.location.hash !== "#" + id) {
-      history.pushState(null, "", "#" + id);
-    }
+    if (window.location.hash !== "#" + id) history.pushState(null, "", "#" + id);
     goToSection(page.sections.indexOf(id));
   }
 
   function atPageEdge(direction) {
-    return !page.move && (direction < 0 ? window.scrollY <= 0
-      : window.scrollY >= page.stops[page.stops.length - 1] - 0.5);
+    return (!page.move || !page.move.tracking) && Math.abs(page.velocity) < 20
+      && (direction < 0 ? page.y <= 1 : page.y >= page.stops.at(-1) - 1);
   }
 
   function allowNativeScroll(target, touch = false) {
-    if (state.readerIdea) {
-      return true;
-    }
+    if (state.readerIdea) return true;
     const field = target.closest?.("textarea, input, select, [contenteditable]");
-
     return field && ((touch && field === document.activeElement) || field.scrollHeight > field.clientHeight);
   }
 
-  // During momentum, a new swipe can build up before events from the last
-  // one stop. Require a sustained rise from the low point, not a single spike.
-  function hasNewWheelImpulse(wheel, amount, time) {
-    if (!wheel.consumed || time - wheel.start < 200) {
-      return false;
-    }
-    if (wheel.amount < wheel.peak * 0.35) {
-      wheel.low = Math.min(wheel.low, wheel.amount);
-    }
-    if (amount < Math.max(8, wheel.low * 2.5)) {
-      wheel.rising = 0;
-      return false;
-    }
-    if (time - wheel.time > 65) {
-      return true;
-    }
-    wheel.rising = amount >= wheel.amount * 0.9 ? wheel.rising + 1 : 0;
-    return wheel.rising >= 2;
+  function trackGesture(gesture, displacement) {
+    const index = gesture.index;
+    const first = gesture.horizontal ? 1 : 0;
+    const last = gesture.horizontal ? 3 : page.stops.length - 1;
+    const lowerIndex = Math.max(first, index - 1);
+    const upperIndex = Math.min(last, index + 1);
+    const lower = page.stops[lowerIndex];
+    const upper = page.stops[upperIndex];
+    page.gestureBounds = [lower, upper];
+    const desired = gesture.from + displacement;
+    const bounded = clamp(desired, lower, upper);
+    // A small, asymptotic elastic allowance; it can never reveal a second page.
+    const excess = desired - bounded;
+    const endpoint = (excess > 0 && upper === page.stops.at(-1)) || (excess < 0 && lower === 0);
+    gesture.target = bounded + (endpoint ? 0 : Math.sign(excess) * 22 * (1 - Math.exp(-Math.abs(excess) / 160)));
+    gesture.destination = clamp(nearestStop(bounded), lowerIndex, upperIndex);
+    page.move = { tracking: true, target: gesture.target, index: gesture.destination, last: page.move?.last ?? performance.now() };
+    if (prefersReducedMotion()) {
+      page.y = bounded;
+      window.scrollTo(0, page.y);
+      paintPageStack();
+    } else start();
   }
 
-  // Wheel events have no portable gesture ID. Consume one impulse, including
-  // its decreasing momentum. A pause, a reversal or a fresh push after the
-  // tail starts another gesture. This history never gates touch or keys.
-  function handleHomepageWheel(event) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey
-      || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)
-      || allowNativeScroll(event.target)) {
-      return;
-    }
-    const unit = event.deltaMode === CONFIG.lineScrollMode ? CONFIG.lineScrollDistance
-      : event.deltaMode === CONFIG.pageScrollMode ? root.clientHeight : 1;
-    const amount = Math.abs(event.deltaY * unit);
-    const direction = Math.sign(event.deltaY);
-    let wheel = page.wheel;
-    const time = event.timeStamp;
-    const gap = wheel ? time - wheel.time : Infinity;
-    const atEdge = atPageEdge(direction);
+  function settleGesture(gesture) {
+    if (!gesture) return;
+    page.move = { index: gesture.destination ?? nearestStop(), tracking: false, last: page.move?.last ?? performance.now() };
+    if (prefersReducedMotion()) goToSection(page.move.index, true);
+    else start();
+    paintPageStack();
+  }
 
-    // Trackpads can report a few pixels of opposite motion while coasting.
-    // Keep the original gesture consumed through that noise.
-    if (wheel && gap <= 140 && direction !== wheel.direction) {
+  // WheelEvent has no cross-browser gesture ID. Separate a fresh push from
+  // momentum using its pause, direction, axis and rise after a decaying tail.
+  // A sequence keeps its bounds; an animation never owns or locks input.
+  function handleHomepageWheel(event) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || allowNativeScroll(event.target)
+      || page.touch?.dragging) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.height : 1;
+    const x = event.deltaX * unit, y = event.deltaY * unit;
+    const horizontal = Math.abs(x) > Math.abs(y);
+    const delta = horizontal ? x : y;
+    const amount = Math.abs(delta);
+    if (amount < 0.01) return;
+    const time = performance.now();
+    let wheel = page.wheel;
+    const gap = wheel ? time - wheel.time : Infinity;
+    const direction = Math.sign(delta);
+    const axisChanged = wheel && horizontal !== wheel.horizontal
+      && amount > 6 && Math.min(Math.abs(x), Math.abs(y)) < amount * 0.5;
+    let reversed = false;
+    if (wheel && !axisChanged && direction !== wheel.direction && gap < 180) {
       wheel.reverse += amount;
-      if (wheel.reverse < 6) {
-        event.preventDefault();
-        return;
-      }
+      reversed = wheel.reverse >= 4;
+      if (!reversed) { event.preventDefault(); return; }
     }
-    if (!wheel || gap > 140 || direction !== wheel.direction || hasNewWheelImpulse(wheel, amount, time)) {
+    // A large, isolated wheel notch is a fresh instruction. A decreasing
+    // trackpad tail is not, even if frame delivery briefly slows down.
+    const notch = wheel && gap >= 85 && amount >= 48 && amount >= wheel.amount * 0.9;
+    const quiet = !wheel || gap >= 180 || (wheel.ended && amount >= Math.max(2, wheel.amount * 0.9));
+    const rise = wheel && wheel.falling >= 2 && amount >= Math.max(8, wheel.peak * 0.12)
+      && amount >= wheel.low * 1.8 && amount - wheel.low >= 3;
+    const fresh = quiet || axisChanged || reversed || notch || rise;
+    if (fresh) {
+      clearTimeout(wheel?.timer);
+      const previous = wheel;
+      // Carry the visible page position, not latent elastic pressure, into a
+      // new gesture. The lift/shadow provides the rebound without hiding travel.
+      if (page.gestureBounds) page.y = clamp(page.y, ...page.gestureBounds);
+      // Honor an already committed destination when another intentional push
+      // arrives during its settling animation. No animation-completion wait.
+      const pending = page.move
+        ? (page.move.tracking ? previous?.destination : page.move.index)
+        : undefined;
+      const index = Number.isInteger(pending) ? pending : nearestStop();
+      if (horizontal && !(index >= 1 && index <= 3)) return;
+      const continuing = Number.isInteger(pending)
+        && Math.sign(page.stops[index] - page.y) === direction
+        && (!previous || direction === previous.direction);
       wheel = {
-        start: time, direction, total: 0, peak: 0, low: Infinity, rising: 0, consumed: false,
-        // Elastic overscroll belongs only to a gesture that begins at the end.
-        // Momentum from the gesture that brought us here remains consumed.
-        edgeNative: atEdge,
+        index, from: continuing ? page.stops[index] : page.y, total: 0, direction, horizontal,
+        peak: amount, low: amount, falling: 0, reverse: 0, ended: false,
+        edgeNative: !horizontal && atPageEdge(direction),
       };
       page.wheel = wheel;
     }
-    if (!atEdge || !wheel.edgeNative) {
+    if (!wheel) return;
+    // Lock the axis within a diagonal gesture, rather than changing the signed
+    // displacement every time its smaller component momentarily gets larger.
+    const movement = wheel.horizontal ? x : y;
+    if (Math.sign(movement) !== wheel.direction || Math.abs(movement) < 0.01) {
       event.preventDefault();
-    }
-
-    wheel.reverse = 0;
-    wheel.time = time;
-    wheel.amount = amount;
-    wheel.peak = Math.max(wheel.peak, amount);
-    wheel.total += amount;
-    if (atEdge) {
-      wheel.consumed = true;
       return;
     }
-    if (!wheel.consumed && wheel.total >= 4) {
-      wheel.consumed = true;
-      stepPage(direction);
-    }
+    if (amount < wheel.amount * 0.92) wheel.falling++;
+    else if (amount > wheel.amount * 1.15) wheel.falling = 0;
+    wheel.peak = Math.max(wheel.peak, amount);
+    wheel.low = wheel.falling ? Math.min(wheel.low, amount) : amount;
+    wheel.amount = amount;
+    wheel.time = time;
+    wheel.reverse = 0;
+    wheel.ended = false;
+    if (wheel.edgeNative) { page.move = null; page.velocity = 0; return; }
+    event.preventDefault();
+    wheel.total += movement * 3;
+    trackGesture(wheel, wheel.total);
+    // Discard pressure beyond the elastic allowance. A reversal must never
+    // have to unwind thousands of invisible pixels from an earlier swipe.
+    const [lower, upper] = page.gestureBounds;
+    wheel.total = clamp(wheel.total, lower - wheel.from - 80, upper - wheel.from + 80);
+    clearTimeout(wheel.timer);
+    wheel.timer = setTimeout(() => {
+      if (page.wheel !== wheel) return;
+      wheel.ended = true;
+      settleGesture(wheel);
+    }, 110);
   }
 
   function handleHomepageTouchStart(event) {
     if (event.touches.length !== 1 || allowNativeScroll(event.target, true)
-      || event.target.closest?.(".bouncing-logo")) {
+      || event.target.closest?.(".bouncing-logo, .contact-socials, button, input, textarea")) {
       cancelPageTouch();
       return;
     }
     const finger = event.touches[0];
-
-    page.touch = {
-      x: finger.clientX, y: finger.clientY, id: finger.identifier,
-      dragging: false, start: event.timeStamp,
-      allowTopPull: atPageEdge(-1),
-      allowBottomPull: atPageEdge(1),
-    };
+    const resumeIndex = page.move?.index ?? null;
+    const allowTopPull = atPageEdge(-1), allowBottomPull = atPageEdge(1);
+    resetPageGesture();
+    // Touching a moving page grabs its current position. A tap/cancellation
+    // resumes settling, so clearing a wheel timer cannot strand tracking mode.
+    page.move = null;
+    page.velocity = 0;
+    if (page.gestureBounds) page.y = clamp(page.y, ...page.gestureBounds);
+    page.touch = { x: finger.clientX, y: finger.clientY, lastX: finger.clientX, lastY: finger.clientY,
+      id: finger.identifier, index: nearestStop(), from: page.y, dragging: false,
+      resumeIndex, allowTopPull, allowBottomPull };
+    paintPageStack();
   }
 
-  // Track the finger inside the two neighboring stops. Taps, horizontal
-  // gestures, logo drags and outward pulls at the ends keep browser behavior.
   function handleHomepageTouchMove(event) {
     const touch = page.touch;
     const finger = event.touches[0];
-
-    if (!touch || !finger || finger.identifier !== touch.id) {
-      return;
-    }
+    if (!touch || !finger || finger.identifier !== touch.id) return;
+    if (event.touches.length !== 1) { cancelPageTouch(); return; }
     const dy = touch.y - finger.clientY;
+    const dx = touch.x - finger.clientX;
+    touch.lastX = finger.clientX; touch.lastY = finger.clientY;
     if (!touch.dragging) {
-      if (!dy || Math.abs(dy) < Math.abs(touch.x - finger.clientX)) {
-        return;
+      if (Math.hypot(dx, dy) < 6) return;
+      touch.horizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
+      if (touch.horizontal && !(touch.index >= 1 && touch.index <= 3)) { page.touch = null; return; }
+      if (!touch.horizontal && (dy < 0 ? touch.allowTopPull : touch.allowBottomPull)) {
+        page.touch = null; page.move = null; page.velocity = 0; return;
       }
-      if (atPageEdge(Math.sign(dy)) && (dy < 0 ? touch.allowTopPull : touch.allowBottomPull)) {
-        page.touch = null;
-        return;
-      }
-      touch.from = window.scrollY;
-      touch.index = page.move?.index ?? nearestStop();
       touch.dragging = true;
-      page.move = null;
+      page.suppressClickUntil = performance.now() + 800;
     }
-    if (event.cancelable) {
-      event.preventDefault();
-    }
-    const min = Math.min(touch.from, page.stops[touch.index - 1] ?? 0);
-    const max = Math.max(touch.from, page.stops[touch.index + 1] ?? page.stops[touch.index]);
-
-    window.scrollTo(0, clamp(touch.from + dy, min, max));
+    if (event.cancelable) event.preventDefault();
+    const distance = touch.horizontal ? dx * clamp(page.height, 320, 600) / root.clientWidth : dy;
+    trackGesture(touch, distance);
   }
 
   function handleHomepageTouchEnd(event) {
     const touch = page.touch;
-    const finger = event.changedTouches[0];
-
+    if (!touch || !Array.from(event.changedTouches).some(f => f.identifier === touch.id)) return;
     page.touch = null;
-    if (!touch?.dragging || !finger || finger.identifier !== touch.id) {
+    if (!touch.dragging) {
+      if (touch.resumeIndex !== null) goToSection(touch.resumeIndex);
       return;
     }
-    const travel = touch.y - finger.clientY;
-    const threshold = event.timeStamp - touch.start < 240 ? 14 : 32;
-    const direction = Math.abs(travel) >= threshold ? Math.sign(travel) : 0;
-
-    goToSection(clamp(touch.index + direction, 0, page.stops.length - 1));
+    page.suppressClickUntil = performance.now() + 350;
+    settleGesture(touch);
   }
 
   function cancelPageTouch() {
     const touch = page.touch;
-
     page.touch = null;
-    if (touch?.dragging) {
-      goToSection(touch.index);
-    }
+    if (touch?.dragging) settleGesture(touch);
+    else if (touch?.resumeIndex != null) goToSection(touch.resumeIndex);
+  }
+
+  function releasePageInput() {
+    const gesture = page.touch?.dragging ? page.touch : page.wheel;
+    const resumeIndex = page.touch?.resumeIndex;
+    resetPageGesture();
+    if (page.move?.tracking) settleGesture(gesture || { destination: nearestStop() });
+    else if (resumeIndex != null && !page.move) goToSection(resumeIndex);
+    paintPageStack();
   }
 
   function setActiveContentSection(sectionId = "") {
@@ -655,30 +745,10 @@
     refreshHeaderObstacles();
   }
 
-  // Menu highlighting is an output only. Focus navigation and other native
-  // scrolling can update the label without changing a gesture's destination.
+  // The page with the larger revealed area owns the menu highlight.
   function syncActiveContentSection() {
-    if (page.move || state.readerIdea) {
-      return;
-    }
-    const index = nearestStop();
-    if (Math.abs(window.scrollY - page.stops[index]) <= 1 || window.scrollY <= 0
-      || window.scrollY >= page.stops[page.stops.length - 1]) {
-      setActiveContentSection(page.sections[index]);
-      return;
-    }
-    let active = "";
-    let mostVisible = 0;
-    for (const section of contentSections) {
-      const bounds = section.getBoundingClientRect();
-      const visible = Math.min(bounds.bottom, root.clientHeight) - Math.max(bounds.top, page.boundary);
-
-      if (visible > mostVisible) {
-        active = section.id;
-        mostVisible = visible;
-      }
-    }
-    setActiveContentSection(active);
+    if (state.readerIdea || (page.move && !page.move.tracking)) return;
+    setActiveContentSection(page.sections[nearestStop()]);
   }
 
   function getReaderIdeaFromHash() {
@@ -721,92 +791,158 @@
     readerTransition.style.height = rect.height + "px";
   }
 
-  function showCaseStudy(ideaId, { pushHistory = false, fromHistory = false, origin = null } = {}) {
-    if (!caseStudyReader || !setReaderIdea(ideaId)) {
-      return;
-    }
-    const openingReader = caseStudyReader.hidden;
-
-    if (openingReader) {
-      state.readerReturnIndex = page.move?.index ?? nearestStop();
-      state.readerReturnFocus = document.activeElement;
-      page.move = null;
-      page.touch = null;
-      page.wheel = null;
-      caseStudyReader.hidden = false;
-      caseStudyReader.setAttribute("aria-hidden", "false");
-      caseStudyReader.focus({ preventScroll: true });
-      caseStudyReader.classList.remove("is-visible");
-      setElementInert(homepageMain, true);
-      setElementInert(siteHeader, true);
-      closeMobileMenu();
-      stop();
-      state.readerOriginRect = origin;
-      if (origin && readerTransition && !prefersReducedMotion()) {
-        setReaderTransitionRect(origin);
-        readerTransition.classList.add("is-active");
-        document.body.classList.add("is-reader-transitioning");
-        window.requestAnimationFrame(() => {
-          setReaderTransitionRect({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
-        });
-        window.clearTimeout(state.readerTransitionTimer);
-        state.readerTransitionTimer = window.setTimeout(() => {
-          caseStudyReader.classList.add("is-visible");
-          readerTransition.classList.remove("is-active");
-          readerTransition.style.removeProperty("border-color");
-        }, 620);
-      } else {
-        caseStudyReader.classList.add("is-visible");
-      }
-    }
-    caseStudyReader.scrollTop = 0;
-    if (pushHistory) {
-      history.pushState({ caseStudy: ideaId }, "", "#case-study=" + encodeURIComponent(ideaId));
-      state.readerHistoryDepth += 1;
-    } else if (fromHistory) {
-      state.readerHistoryDepth = Math.max(0, state.readerHistoryDepth - 1);
-    }
+  function readerSnapshot(study, scroll) {
+    const sheet = document.createElement("div");
+    sheet.className = "reader-sheet";
+    sheet.setAttribute("aria-hidden", "true");
+    sheet.inert = true;
+    const copy = study.cloneNode(true);
+    copy.hidden = false;
+    copy.removeAttribute("id");
+    copy.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+    copy.style.transform = `translateY(${-scroll}px)`;
+    sheet.append(copy);
+    caseStudyReader.append(sheet);
+    return sheet;
   }
 
-  function hideCaseStudy({ restoreScroll = true } = {}) {
-    if (!caseStudyReader || caseStudyReader.hidden) {
-      return;
-    }
-    const finish = () => {
-      caseStudyReader.hidden = true;
-      caseStudyReader.setAttribute("aria-hidden", "true");
-      caseStudyReader.classList.remove("is-visible");
-      document.body.classList.remove("is-reader-transitioning");
-      setElementInert(homepageMain, false);
-      setElementInert(siteHeader, false);
-      state.readerIdea = "";
-      state.readerHistoryDepth = 0;
-      state.readerOriginRect = null;
-      if (restoreScroll) {
-        state.readerReturnFocus?.focus({ preventScroll: true });
-      }
-      state.readerReturnFocus = null;
-      goToSection(restoreScroll ? state.readerReturnIndex : page.sections.indexOf("about"), restoreScroll);
-      start();
-    };
-    window.clearTimeout(state.readerTransitionTimer);
+  function rememberReaderHistory(ideaId, pushHistory, fromHistory) {
+    if (pushHistory) {
+      history.pushState({ caseStudy: ideaId }, "", "#case-study=" + encodeURIComponent(ideaId));
+      state.readerHistoryDepth++;
+    } else if (fromHistory) state.readerHistoryDepth = Math.max(0, state.readerHistoryDepth - 1);
+  }
 
-    if (!state.readerOriginRect || !readerTransition || prefersReducedMotion()) {
-      readerTransition?.classList.remove("is-active");
-      finish();
+  async function switchReaderStudy(ideaId) {
+    const previous = caseStudies.find(study => study.dataset.caseStudy === state.readerIdea);
+    const selected = caseStudies.find(study => study.dataset.caseStudy === ideaId);
+    if (!previous || !selected || previous === selected || state.readerBusy) return false;
+    state.readerBusy = true;
+    state.readerPositions[state.readerIdea] = caseStudyReader.scrollTop;
+    const nextScroll = state.readerPositions[ideaId] || 0;
+    const forward = caseStudies.indexOf(selected) > caseStudies.indexOf(previous);
+    if (!prefersReducedMotion()) {
+      const under = readerSnapshot(forward ? previous : selected, forward ? caseStudyReader.scrollTop : nextScroll);
+      const over = readerSnapshot(forward ? selected : previous, forward ? nextScroll : caseStudyReader.scrollTop);
+      const animation = over.animate([
+        { transform: forward ? 'translateX(100%)' : 'translateX(0)', boxShadow: '-10px 0 28px #00000000' },
+        { boxShadow: '-14px 0 35px #00000020', offset: .45 },
+        { transform: forward ? 'translateX(0)' : 'translateX(100%)', boxShadow: '-10px 0 28px #00000000' }
+      ], { duration: 620, easing: 'cubic-bezier(.22,.75,.18,1)', fill: 'forwards' });
+      await animation.finished.catch(() => {});
+      setReaderIdea(ideaId);
+      caseStudyReader.scrollTop = nextScroll;
+      under.remove(); over.remove();
+    } else { setReaderIdea(ideaId); caseStudyReader.scrollTop = nextScroll; }
+    state.readerBusy = false;
+    return true;
+  }
+
+  function readerClip(rect) {
+    return `inset(${Math.max(0, rect.top)}px ${Math.max(0, innerWidth - rect.right)}px ${Math.max(0, innerHeight - rect.bottom)}px ${Math.max(0, rect.left)}px round 18px)`;
+  }
+
+  function flushReaderRequest() {
+    const pending = state.readerPending;
+    state.readerPending = null;
+    pending?.();
+  }
+
+  async function showCaseStudy(ideaId, { pushHistory = false, fromHistory = false, origin = null } = {}) {
+    if (!caseStudies.some(s => s.dataset.caseStudy === ideaId)) return;
+    if (state.readerBusy) {
+      state.readerPending = () => showCaseStudy(ideaId, { pushHistory, fromHistory, origin });
       return;
     }
-    caseStudyReader.classList.remove("is-visible");
-    readerTransition.style.borderColor = "var(--color-ink)";
-    setReaderTransitionRect({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
-    readerTransition.classList.add("is-active");
+    if (!caseStudyReader.hidden) {
+      if (await switchReaderStudy(ideaId)) rememberReaderHistory(ideaId, pushHistory, fromHistory);
+      flushReaderRequest();
+      return;
+    }
+    state.readerBusy = true;
+    state.readerReturnIndex = nearestStop();
+    state.readerReturnFocus = document.activeElement;
+    resetPageGesture();
+    page.move = null;
+    page.velocity = 0;
+    setReaderIdea(ideaId);
+    caseStudyReader.hidden = false;
+    caseStudyReader.setAttribute("aria-hidden", "false");
+    caseStudyReader.scrollTop = state.readerPositions[ideaId] || 0;
+    caseStudyReader.focus({ preventScroll: true });
+    setElementInert(homepageMain, true);
+    setElementInert(siteHeader, true);
+    closeMobileMenu();
+    stop();
+    state.readerOriginRect = origin;
+    document.body.classList.add("is-reader-transitioning");
+    caseStudyReader.classList.add("is-visible");
+    rememberReaderHistory(ideaId, pushHistory, fromHistory);
+    if (origin && !prefersReducedMotion()) {
+      const animation = caseStudyReader.animate([
+        { clipPath: readerClip(origin), opacity: 0 },
+        { opacity: 1, offset: .4 },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }
+      ], { duration: 720, easing: 'cubic-bezier(.22,.75,.18,1)' });
+      setReaderTransitionRect(origin);
+      readerTransition.style.background = 'transparent';
+      readerTransition.style.opacity = '1';
+      readerTransition.style.borderColor = '#00000035';
+      readerTransition.style.borderRadius = '18px';
+      readerTransition.classList.add('is-active');
+      readerTransition.getBoundingClientRect();
+      setReaderTransitionRect({ left: 0, top: 0, width: innerWidth, height: innerHeight });
+      readerTransition.style.borderRadius = '0px';
+      readerTransition.style.borderColor = 'transparent';
+      await animation.finished.catch(() => {});
+      readerTransition.classList.remove('is-active');
+    }
+    // Finish any interrupted portfolio motion while it is fully obscured.
+    goToSection(state.readerReturnIndex, true);
+    updateScrollContainment();
+    renderLogos();
+    state.readerBusy = false;
+    flushReaderRequest();
+  }
+
+  async function hideCaseStudy({ restoreScroll = true } = {}) {
+    if (caseStudyReader.hidden) return;
+    if (state.readerBusy) {
+      state.readerPending = () => hideCaseStudy({ restoreScroll });
+      return;
+    }
+    state.readerBusy = true;
+    state.readerPositions[state.readerIdea] = caseStudyReader.scrollTop;
+    const card = contentSections[state.readerReturnIndex - 1]?.querySelector('[data-idea-card]');
+    const origin = card?.getBoundingClientRect();
     document.body.classList.remove("is-reader-transitioning");
-    window.requestAnimationFrame(() => setReaderTransitionRect(state.readerOriginRect));
-    state.readerTransitionTimer = window.setTimeout(() => {
-      readerTransition.classList.remove("is-active");
-      readerTransition.style.removeProperty("border-color");
-      finish();
-    }, 660);
+    if (!restoreScroll) goToSection(page.sections.indexOf('about'), true);
+    if (!prefersReducedMotion()) {
+      const animation = caseStudyReader.animate([
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1, transform: 'translateY(0)' },
+        { clipPath: restoreScroll && origin ? readerClip(origin) : 'inset(0px 0px 0px 0px round 0px)', opacity: 0,
+          transform: restoreScroll ? 'translateY(0)' : 'translateY(30px)' }
+      ], { duration: 580, easing: 'cubic-bezier(.22,.75,.18,1)', fill: 'forwards' });
+      await animation.finished.catch(() => {});
+      caseStudyReader.hidden = true;
+      animation.cancel();
+    } else caseStudyReader.hidden = true;
+    caseStudyReader.setAttribute("aria-hidden", "true");
+    caseStudyReader.classList.remove("is-visible");
+    setElementInert(homepageMain, false);
+    setElementInert(siteHeader, false);
+    state.readerIdea = "";
+    state.readerHistoryDepth = 0;
+    state.readerOriginRect = null;
+    if (restoreScroll) {
+      goToSection(state.readerReturnIndex, true);
+      state.readerReturnFocus?.focus({ preventScroll: true });
+    }
+    state.readerReturnFocus = null;
+    state.readerBusy = false;
+    paintPageStack();
+    start();
+    flushReaderRequest();
   }
 
   function openCaseStudyFromCard(event) {
@@ -816,10 +952,12 @@
       return;
     }
     event.preventDefault();
+    if (performance.now() < page.suppressClickUntil) return;
     showCaseStudy(ideaId, { pushHistory: true, origin: event.currentTarget.getBoundingClientRect() });
   }
 
   function showNextCaseStudy() {
+    if (state.readerBusy) return;
     const currentIndex = caseStudies.findIndex((study) => study.dataset.caseStudy === state.readerIdea);
     if (currentIndex === caseStudies.length - 1) {
       history.pushState(null, "", "#about");
@@ -834,6 +972,7 @@
   }
 
   function returnFromCaseStudy() {
+    if (state.readerBusy) return;
     const currentIndex = caseStudies.findIndex((study) => study.dataset.caseStudy === state.readerIdea);
     if (currentIndex > 0) {
       const previous = caseStudies[currentIndex - 1].dataset.caseStudy;
@@ -947,7 +1086,7 @@
     }
     state.scrollContainmentDirty = false;
     const distance = Math.max(1, page.stops[1]);
-    const y = clamp(window.scrollY, 0, distance);
+    const y = clamp(page.gestureBounds ? clamp(page.y, ...page.gestureBounds) : page.y, 0, distance);
     const progress = y / distance;
     const inset = getInset();
     const viewport = getViewport();
@@ -1927,6 +2066,13 @@
 
   // A held navigation key moves once. Keep editing and button activation native.
   function handleKeydown(event) {
+    if (state.readerIdea && !event.altKey && !event.ctrlKey && !event.metaKey
+      && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      && !event.target.closest?.('input, textarea, [contenteditable]')) {
+      event.preventDefault();
+      if (!event.repeat) (event.key === 'ArrowRight' ? showNextCaseStudy : returnFromCaseStudy)();
+      return;
+    }
     if (event.key === "Escape" && state.readerIdea) {
       event.preventDefault();
       history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -5368,6 +5514,7 @@
   }
 
   function handleScrollContainment() {
+    if (!page.move && !page.touch?.dragging) { page.y = window.scrollY; paintPageStack(); }
     syncActiveContentSection();
     state.scrollContainmentDirty = true;
     if (prefersReducedMotion()) {
@@ -5381,6 +5528,7 @@
   // Pauses background animation work when the page is hidden.
   function handleVisibilityChange() {
     if (document.hidden) {
+      releasePageInput();
       stop();
       return;
     }
@@ -5401,6 +5549,7 @@
 
   // Wires layout, image, visibility, and motion-preference events.
   function wireEvents() {
+    window.addEventListener("blur", releasePageInput);
     window.addEventListener("resize", handleViewportResize, { passive: true });
     window.addEventListener("scroll", handleScrollContainment, { passive: true });
     window.addEventListener("wheel", handleHomepageWheel, { passive: false });
@@ -5426,6 +5575,25 @@
     });
     caseStudyCards.forEach((card) => card.addEventListener("click", openCaseStudyFromCard));
     contactForm?.addEventListener("submit", handleContactFormSubmit);
+    let readerTouch = null;
+    caseStudyReader.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1 || state.readerBusy) { readerTouch = null; return; }
+      const f = event.touches[0];
+      readerTouch = { x: f.clientX, y: f.clientY, axis: null };
+    }, { passive: true });
+    caseStudyReader.addEventListener('touchmove', event => {
+      if (!readerTouch || event.touches.length !== 1) return;
+      const f = event.touches[0], dx = f.clientX - readerTouch.x, dy = f.clientY - readerTouch.y;
+      if (!readerTouch.axis && Math.hypot(dx, dy) > 10) readerTouch.axis = Math.abs(dx) > Math.abs(dy) * 1.4 ? 'x' : 'y';
+      if (readerTouch.axis === 'x' && event.cancelable) event.preventDefault();
+    }, { passive: false });
+    caseStudyReader.addEventListener('touchend', event => {
+      const t = readerTouch; readerTouch = null;
+      if (!t || t.axis !== 'x') return;
+      const dx = event.changedTouches[0].clientX - t.x;
+      if (Math.abs(dx) > 60) (dx < 0 ? showNextCaseStudy : returnFromCaseStudy)();
+    }, { passive: true });
+    caseStudyReader.addEventListener('touchcancel', () => { readerTouch = null; }, { passive: true });
     caseStudyBack?.addEventListener("click", returnFromCaseStudy);
     caseStudyNext?.addEventListener("click", showNextCaseStudy);
     if (window.visualViewport) {
@@ -5476,6 +5644,7 @@
       return;
     }
     restoreLandingScrollPosition();
+    buildPageStack();
     createPortalCopies();
     wireEvents();
     fitNavigationLabels();
