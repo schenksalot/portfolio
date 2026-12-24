@@ -345,10 +345,12 @@
     const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
   const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
   function layout() {
-    const W = innerWidth, H = innerHeight, narrow = W < 760, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
+    const W = innerWidth, H = innerHeight, narrow = W < 560 || (W < 760 && H > W * .8),   // sideways phones get the wide layout
+      P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
     // the bar: top left on wide screens; on narrow ones, bottom right on the same margins (the paper may hang over it)
     const say = document.getElementById("bar"); say.classList.toggle("low", narrow);
-    if (!narrow) say.style.transform = "none";
+    // wide: top left; on touch screens (a sideways phone or a tablet) a little bigger for thumbs
+    if (!narrow) { say.style.transformOrigin = "0 0"; say.style.transform = matchMedia("(pointer: coarse)").matches ? "scale(1.25)" : "none"; }
     Object.assign(say.style, narrow ? { left: "auto", top: "auto", right: P + "px", bottom: P + "px" } : { left: P + "px", top: P + "px", right: "auto", bottom: "auto" });
     document.body.style.setProperty("--P", P + "px"); let region = null;
     nameEl.innerHTML = narrow ? "Alex Schenk" : "Alex<br>Schenk";
@@ -382,7 +384,7 @@
       if (r.r - r.l >= 320 && r.b - r.t >= 200) region = r;
     }
     // if the printer would crowd "say hi", it drops just below it
-    const top = !narrow && slotX - pw / 2 - side < P + say.offsetWidth + 14 ? P + say.offsetHeight + 16 : P;
+    const sb = say.getBoundingClientRect(), top = !narrow && slotX - pw / 2 - side < P + sb.width + 14 ? P + sb.height + 16 : P;
     geo = { pw, side, slotX, top, P, region };
     placePanes();
     drawPrinter();
