@@ -126,7 +126,10 @@
   .keys a, .keys button { all: unset; display: block; cursor: pointer; padding: 5px 0; color: #151515; }
   .keys a:hover, .keys button:hover { text-decoration: underline; }
   .keys hr { border: 0; border-top: 1px dashed #999; margin: 8px 0; }
-  @media (max-width: 759px) { .keys { bottom: calc(var(--P, 18px) + 44px); } }
+  @media (max-width: 759px) { .keys { bottom: calc(var(--P, 18px) + 44px); }
+    /* thumb-sized send buttons on phones (44px, Apple's minimum tap size) */
+    .send { right: 6px; bottom: 6px; gap: 6px; } .send button { width: 46px; height: 46px; } .send svg { width: 24px; height: 24px; }
+    .box textarea { padding-bottom: 60px; } }
   body.nogl .keys { position: fixed !important; width: min(340px, calc(100vw - 36px)); height: auto; overflow: visible; clip-path: none; white-space: normal; padding: 18px 20px; top: calc(var(--P, 18px) + 50px); bottom: auto; right: var(--P, 18px); }
   .credits { margin-top: 1.6em; font: 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .06em; color: var(--sub); }
   .credits summary { cursor: pointer; text-transform: uppercase; letter-spacing: .14em; width: max-content; list-style: none; }
@@ -345,6 +348,7 @@
     const W = innerWidth, H = innerHeight, narrow = W < 760, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
     // the bar: top left on wide screens; on narrow ones, bottom right on the same margins (the paper may hang over it)
     const say = document.getElementById("bar"); say.classList.toggle("low", narrow);
+    if (!narrow) say.style.transform = "none";
     Object.assign(say.style, narrow ? { left: "auto", top: "auto", right: P + "px", bottom: P + "px" } : { left: P + "px", top: P + "px", right: "auto", bottom: "auto" });
     document.body.style.setProperty("--P", P + "px"); let region = null;
     nameEl.innerHTML = narrow ? "Alex Schenk" : "Alex<br>Schenk";
@@ -358,6 +362,9 @@
       // where the letters' ink starts inside the rotated line box, so their tops line up with "say hi"
       const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, thick = m.aA;
       const x0 = P - inkTop, inkR = P + thick;
+      // bigger, thumb-sized controls, but never closer than 32px to the name
+      say.style.transform = "none"; const bs = Math.max(1, Math.min(1.4, (W - P - inkR - 32) / say.offsetWidth));
+      say.style.transformOrigin = "100% 100%"; say.style.transform = `scale(${bs.toFixed(3)})`;
       pw = Math.max(200, Math.min(380, W - P - inkR - gap - side * 2));
       nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
       slotX = W - P - side - pw / 2 + 3;   // printer body's right edge (inset 3px in its drawing) sits on the same margin as the name's left
