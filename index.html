@@ -259,30 +259,54 @@
         <path d="M${x - 2.1} ${y + .5} H${x + 2.1} M${x + .5} ${y - 2.1} V${y + 2.1}" stroke="rgba(255,255,255,.45)" stroke-width=".4" stroke-linecap="round"/>`;
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       <defs>
-        <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3d42"/><stop offset=".08" stop-color="#26262a"/><stop offset=".5" stop-color="#151517"/><stop offset=".92" stop-color="#0b0b0c"/><stop offset="1" stop-color="#1e1e21"/></linearGradient>
+        <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3b40"/><stop offset=".04" stop-color="#1d1e21"/><stop offset=".22" stop-color="#0f1012"/><stop offset=".5" stop-color="#08080a"/><stop offset=".85" stop-color="#040405"/><stop offset="1" stop-color="#101012"/></linearGradient>
         <linearGradient id="gspec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".35" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <linearGradient id="gsweep" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".28" stop-color="#fff" stop-opacity="0"/><stop offset=".36" stop-color="#fff" stop-opacity=".07"/><stop offset=".43" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset=".66" stop-color="#fff" stop-opacity=".035"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".06" stop-color="#000" stop-opacity="0"/><stop offset=".94" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
-        <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset=".12" stop-color="#0d0d0e"/><stop offset=".75" stop-color="#121214"/><stop offset="1" stop-color="#2a2a2e"/></linearGradient>
+        <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16161a"/><stop offset=".1" stop-color="#08080a"/><stop offset=".7" stop-color="#0b0b0d"/><stop offset="1" stop-color="#26262b"/></linearGradient>
         <linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c6166"/><stop offset=".18" stop-color="#eef1f3"/><stop offset=".42" stop-color="#9aa0a6"/><stop offset=".62" stop-color="#c9ced2"/><stop offset="1" stop-color="#5a5f64"/></linearGradient>
         <linearGradient id="gbr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".2" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#000" stop-opacity=".05"/><stop offset=".8" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
         <linearGradient id="gcap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d63"/><stop offset=".45" stop-color="#2e2e33"/><stop offset="1" stop-color="#1a1a1d"/></linearGradient>
         <linearGradient id="gsc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f3f4"/><stop offset=".45" stop-color="#9da2a7"/><stop offset=".55" stop-color="#7d8287"/><stop offset="1" stop-color="#d4d7da"/></linearGradient>
         <radialGradient id="gsh" cx=".32" cy=".28" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-        <filter id="fb" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+        <filter id="fb" x="-20%" y="-30%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+        <filter id="fsh" x="-10%" y="-20%" width="120%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
+        <filter id="fb2" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="2"/></filter>
+        <filter id="fbev" x="-3%" y="-6%" width="106%" height="112%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="h"/>
+          <feSpecularLighting in="h" surfaceScale="6" specularConstant="1.5" specularExponent="20" lighting-color="#fff" result="s"><feDistantLight azimuth="255" elevation="34"/></feSpecularLighting>
+          <feComposite in="s" in2="SourceAlpha" operator="in"/></filter>
+        <clipPath id="cb"><rect x="3" y="1" width="${W - 6}" height="86" rx="15"/></clipPath>
+        <linearGradient id="gsoft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
+        <linearGradient id="gbounce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
+        <linearGradient id="grim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".85" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
         <filter id="fs1" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation=".8"/></filter>
       </defs>
-      <rect x="12" y="16" width="${W - 24}" height="78" rx="16" fill="#000" opacity=".42" filter="url(#fb)" transform="translate(4 10)"/>
+      <!-- shadow: a broad soft one on the wall plus a tight contact shadow right under the body -->
+      <rect x="14" y="20" width="${W - 28}" height="74" rx="16" fill="#000" opacity=".34" filter="url(#fb)" transform="translate(0 12)"/>
+      <rect x="10" y="10" width="${W - 20}" height="80" rx="15" fill="#000" opacity=".45" filter="url(#fsh)" transform="translate(0 3)"/>
+      <!-- body: deep black glossy plastic -->
       <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gb)"/>
       <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gs)"/>
-      <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gsweep)"/>
-      <path d="M18 1.6 H${W - 18} Q${W - 3.6} 1.6 ${W - 3.6} 16 V24 H3.6 V16 Q3.6 1.6 18 1.6 Z" fill="url(#gspec)"/>
-      <rect x="3.5" y="1.5" width="${W - 7}" height="85" rx="14.5" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1"/>
-      <path d="M16 1.9 H${W - 16}" stroke="rgba(255,255,255,.55)" stroke-width=".8" stroke-linecap="round"/>
-      <path d="M5 50 H${W - 5}" stroke="rgba(0,0,0,.8)" stroke-width="1.1"/><path d="M5 51.3 H${W - 5}" stroke="rgba(255,255,255,.16)" stroke-width=".7"/>
+      <g clip-path="url(#cb)">
+        <!-- the room's softbox reflected in the top surface: soft core, crisp lower edge, as in a clear coat -->
+        <path d="M${W * .07} -2 H${W * .6} L${W * .555} 21 H${W * .095} Z" fill="url(#gsoft)" filter="url(#fb2)" opacity=".8"/>
+        <path d="M${W * .085} 3 H${W * .585} L${W * .558} 20.5 H${W * .098} Z" fill="url(#gsoft)" opacity=".34"/>
+        <!-- a second, smaller window further right -->
+        <path d="M${W * .64} -2 H${W * .76} L${W * .745} 15 H${W * .645} Z" fill="url(#gsoft)" filter="url(#fb2)" opacity=".22"/>
+        <!-- the diagonal sweep a glossy curve picks up, and a faint floor bounce on the lower edge -->
+        <rect x="3" y="1" width="${W - 6}" height="86" fill="url(#gsweep)"/>
+        <rect x="3" y="70" width="${W - 6}" height="18" fill="url(#gbounce)"/>
+      </g>
+      <!-- rounded edges catching the light (lit bevel), then the fresnel rim along the top -->
+      <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="#000" filter="url(#fbev)" opacity=".9" style="mix-blend-mode:screen"/>
+      <rect x="3.5" y="1.5" width="${W - 7}" height="85" rx="14.5" fill="none" stroke="url(#grim)" stroke-width="1"/>
+      <path d="M16 1.7 H${W - 16}" stroke="rgba(255,255,255,.75)" stroke-width=".7" stroke-linecap="round"/>
+      <!-- seam between the lid and the base -->
+      <path d="M5 50 H${W - 5}" stroke="rgba(0,0,0,.95)" stroke-width="1.3"/><path d="M5 51.4 H${W - 5}" stroke="rgba(255,255,255,.2)" stroke-width=".6"/>
       <path d="M3 58 H${W - 3} V72 Q${W - 3} 87 ${W - 18} 87 H18 Q3 87 3 72 Z" fill="url(#gl)"/>
-      <path d="M4 58.4 H${W - 4}" stroke="rgba(255,255,255,.2)" stroke-width=".7"/>
-      <rect x="14" y="60" width="${W - 28}" height="5" rx="2.5" fill="#fff" opacity=".05"/>
+      <path d="M4 58.3 H${W - 4}" stroke="rgba(255,255,255,.26)" stroke-width=".6"/>
+      <path d="M${W * .12} 59.6 H${W * .5}" stroke="#fff" stroke-opacity=".1" stroke-width="2.2" stroke-linecap="round" filter="url(#fs1)"/>
       ${screw(16, 70)}${screw(W - 16, 70)}
       <circle cx="${bx - 31}" cy="27" r="3.4" fill="#050506"/><circle cx="${bx - 31}" cy="27" r="2.4" fill="${ledCol}" class="${state === "ready" ? "blink" : ""}"/><circle cx="${bx - 31.7}" cy="26.3" r=".7" fill="#fff" opacity=".6"/>
       <g id="btn">
