@@ -102,7 +102,7 @@
     float s=${F.toFixed(1)}/(${F.toFixed(1)}-p.z); vec2 c=uRes*.5; vec2 q=c+(p.xy-c)*s;
     gl_Position=vec4(q.x/uRes.x*2.-1., 1.-q.y/uRes.y*2., -p.z/4000., 1.); vXU=aXU; vN=aN; vC=aC; }`;
   const FS = () => `precision highp float; uniform sampler2D uT; uniform float uMode, uA, uPW; uniform float uE[16]; uniform int uNE;
-  uniform vec2 uHov; uniform vec4 uScan; varying vec2 vXU; varying vec3 vN; varying float vC;
+  uniform vec3 uHov; uniform vec4 uScan; varying vec2 vXU; varying vec3 vN; varying float vC;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),u.x),u.y);}
   float ridge(vec2 p){return abs(n(p)-.5)+.5*abs(n(p*2.3+7.)-.5);}
@@ -114,7 +114,7 @@
     vec4 t=texture2D(uT, vec2(x/uPW, (${CAP.toFixed(1)}-u)/${CAP.toFixed(1)}));
     vec3 N=normalize(vN); bool front=N.z>=0.; vec3 col=t.rgb;
     if(!front){ col=mix(vec3(.955,.952,.94), t.rgb, .1); N=-N; }
-    if(front && u>uHov.x && u<uHov.y) col=vec3(.1)+(vec3(1.)-col)*.86;
+    if(front && u>uHov.x && u<uHov.y) col=mix(col, vec3(.1)+(vec3(1.)-col)*.86, uHov.z);
     if(uScan.w>.5){ float d=abs(u-uScan.z), ex=smoothstep(0.,14.,x)*smoothstep(0.,14.,uPW-x);
       float core=exp(-d*d/.5), halo=exp(-d*d/26.)*.55, wide=exp(-d*d/420.)*.16; float a=(core+halo+wide)*ex*uScan.w;
       col=col*(1.-.55*min(1.,a)*vec3(.1,1.,1.)) + vec3(1.,.08,.05)*a*.9 + vec3(1.,.75,.7)*core*ex*.35; }
@@ -140,7 +140,7 @@
     let S, T, pw, slotX, slotY, W, H, dpr;
     let vk, N, P, Ov, Nm, Cr, Pin, rowState, nRows, ci, cj, crest, ck, crmin, crmax, cOff, nC;
     let Rt = 0, Rv = 0, coil = null, bottomU = 0;
-    let laser = 0, laserU = 0, scanU = 0, motion = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
+    let laser = 0, laserU = 0, scanU = 0, motion = 0, hint = null, lastU0 = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
     const api = {};
 
     function build(layout) {
@@ -182,7 +182,7 @@
       const top = CAP - Ucur - L.h; // canvas y (in px units) of this segment's top
       const i0 = inkFrom ?? ink, i1 = Math.max(.04, i0 - L.h * inkPerPx); if (inkFrom == null) ink = i1;
       drawOps(T, L, top, S, segSeed++, i0, i1, o.photo); upload();
-      L.items.forEach((it) => items.push({ u0: Ucur + L.h - it.y1, u1: Ucur + L.h - it.y0, id: it.id, kind: it.kind }));
+      lastU0 = Ucur; L.items.forEach((it) => items.push({ u0: Ucur + L.h - it.y1, u1: Ucur + L.h - it.y0, id: it.id, kind: it.kind }));
       Ucur += L.h; Lmax = Ucur + extraRoll;
       if (reveal) { Rt = 0; Lt = Ucur + 10; printing = true; if (instant) { Lj = Lv = Lt; settle(); } }
       return i0;
@@ -293,7 +293,7 @@
       const g = 1500 * dt * dt, cs = pw / (COLS - 1);
       // feed: the printer ratchets out in small bursts; visual feed eases toward it
       let burst = 0; if (printing && Lj < Lt && Math.random() < .5) { burst = 1; const f = 7 + Math.random() * 14; Lj = Math.min(Lt, Lj + f); sfx("feed", f); }
-      if (Lj >= Lt) printing = false;
+      if (Lj >= Lt && printing) { printing = false; o.onPrinted && o.onPrinted(); }
       const Lp = Lv; Lv += (Lj - Lv) * .3;
       // scrolling slides the receipt up; the top bunches loosely under the slot
       const hang = Lv - (topTear + 1) * ROW, room = H - slotY - 30; { let lo = 0, hi = Math.max(0, hang); for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (bunchH(m) + hang - m > room - 50) lo = m; else hi = m; } api.rmax = hang > room - 50 ? hi : 0; }
@@ -400,8 +400,14 @@
       gl.uniform2f(U.res, W, H); gl.uniform1f(U.pw, pw);
       const E = new Float32Array(16); tears.slice(-8).forEach((k, n) => { E[n * 2] = k * ROW; E[n * 2 + 1] = (k + 1) * ROW; }); if (tears[0] === -1 && tears.length <= 8) { E[0] = -1e4; E[1] = 0; }
       gl.uniform1fv(U.e, E); gl.uniform1i(U.ne, Math.min(8, tears.length));
-      const hv = hoverItem && hoverItem.kind === "item" ? hoverItem : null; gl.uniform2f(U.hov, hv ? hv.u0 : -1, hv ? hv.u1 : -1);
-      laser += ((scanItem ? 1 : 0) - laser) * .25; if (scanItem) laserU = scanU;
+      // a hint (touch screens): each tappable line pulses in turn, then the laser sweeps the barcode once
+      let hv = hoverItem && hoverItem.kind === "item" ? hoverItem : null, ha = hv ? 1 : 0, hs = null;
+      if (hint && !hv) { const t = performance.now() - hint.t0, n = hint.list.length;
+        hint.list.forEach((it, k) => { const l = (t - k * 230) / 440; if (l > 0 && l < 1) { const a = Math.sin(Math.PI * l) * .78; if (a > ha) { ha = a; hv = it; } } });
+        if (hint.scan) { const l = (t - n * 230 - 150) / 800; if (l > 0 && l < 1) hs = hint.scan.u1 - (hint.scan.u1 - hint.scan.u0) * (l < .5 ? 2 * l * l : 1 - 2 * (1 - l) * (1 - l)); }
+        if (t > n * 230 + 1100) hint = null; }
+      gl.uniform3f(U.hov, hv ? hv.u0 : -1, hv ? hv.u1 : -1, ha);
+      laser += ((scanItem || hs != null ? 1 : 0) - laser) * .25; if (scanItem) laserU = scanU; else if (hs != null) laserU = hs;
       gl.uniform4f(U.scan, 0, 0, laserU, laser > .01 ? laser * (.93 + Math.random() * .07) : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.t, 0);
       // soft shadow on the wall: several jittered translucent passes, offset by each point's distance from the wall
@@ -432,18 +438,22 @@
     function unproj(mx, my, z) { const s = (F - z) / F; return [W / 2 + (mx - W / 2) * s, H / 2 + (my - H / 2) * s]; }
     api.rmax = 0;
     addEventListener("wheel", (e) => { if (o.blocked && o.blocked()) return; Rt = Math.max(0, Math.min(api.rmax, Rt + e.deltaY)); }, { passive: true });
+    // two fingers mean a pinch-zoom: the paper lets go so the gesture belongs to the browser
+    const fingers = new Set(), letGo = () => { down = null; hold = null; scanItem = null; hoverItem = null; clearTimeout(clickT); document.body.style.cursor = ""; };
+    addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); letGo(); });
     addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") { fingers.add(e.pointerId); if (fingers.size > 1) return letGo(); }
       if (o.blocked && o.blocked()) return;
       const h = hit(e.clientX, e.clientY), touch = e.pointerType === "touch"; if (!h && !touch) return;
       // a finger on the barcode shows the laser where it lands (there's no hover on touch screens)
-      if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } }
+      if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } else if (it) { clearTimeout(laserT); hoverItem = it; hint = null; } }
       e.preventDefault(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab" };
       document.body.style.cursor = "grabbing";
     });
     addEventListener("pointermove", (e) => {
       if (down) {
         if (down.touch && !down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.mode = (down.pinned || Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x) * 1.3) ? "scroll" : "grab";
-        if (down.touch && down.mode && scanItem) scanItem = null;
+        if (down.touch && down.mode) { scanItem = null; hoverItem = null; }
         if (down.mode === "scroll") { down.moved = true; Rt = Math.max(0, Math.min(api.rmax, Rt - (e.clientY - down.ly))); down.ly = e.clientY; return; }
         if (down.mode !== "grab") return;
         if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5 && !down.pinned) { down.moved = true; hold = { i: down.h.i, x: 0, y: 0, z: P[down.h.i * 3 + 2] }; hoverItem = null; }
@@ -458,8 +468,9 @@
       hoverItem = it; scanItem = it && it.kind === "scan" ? it : null; if (scanItem) scanU = h.u;
       document.body.style.cursor = it ? "pointer" : h ? "grab" : "";
     });
-    addEventListener("pointerup", () => {
-      if (down && down.touch && scanItem) { clearTimeout(laserT); laserT = setTimeout(() => { if (!down) scanItem = null; }, 900); }
+    addEventListener("pointerup", (e) => {
+      fingers.delete(e.pointerId);
+      if (down && down.touch && (scanItem || hoverItem)) { clearTimeout(laserT); laserT = setTimeout(() => { if (!down) { scanItem = null; hoverItem = null; } }, scanItem ? 900 : 420); }
       if (down && !down.moved && down.h) { const it = itemAt(down.h); if (it) { clearTimeout(clickT); clickT = setTimeout(() => o.onItem && o.onItem(it.id), 260); } }
       down = null; hold = null; document.body.style.cursor = "";
     });
@@ -479,6 +490,8 @@
     api.state = () => ({ Lv, Lt, Ucur, topTear, printing, Rv, Rt, bunch: coil && coil.hB, slotY });
     api.tex = () => T;
     api.hover = () => hoverItem && hoverItem.id;
+    api.hint = () => { const mine = items.filter((it) => it.u0 >= lastU0 && it.u1 <= Lv);
+      hint = { t0: performance.now(), list: mine.filter((it) => it.kind === "item").sort((a, b) => b.u0 - a.u0), scan: mine.find((it) => it.kind === "scan") || null }; };
     api.hitAt = (x, y) => !!hit(x, y);
     window.__paper = api;
     return api;
