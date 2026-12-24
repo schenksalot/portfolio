@@ -37,9 +37,6 @@
   #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
   #paper { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
   #printer { position: fixed; z-index: 4; }
-  /* film grain over the background only: above the name and top bar, below the receipt and printer */
-  #grain { position: fixed; inset: 0; z-index: 2; pointer-events: none; width: 100vw; height: 100vh; }
-  #name { filter: url(#rough); } .bar { filter: url(#roughS); }
   #printer svg { display: block; overflow: visible; }
   #btn { cursor: pointer; }
   #btn .cap { transition: transform .08s; transform-box: fill-box; }
@@ -70,7 +67,7 @@
   .pane::-webkit-scrollbar { display: none; }
   .pane { visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
   .pane.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s; }
-  .pane.full { inset: 0; z-index: 20; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); padding: var(--P); align-items: center; }
+  .pane.full { inset: 0; z-index: 20; background: var(--bg); padding: var(--P); align-items: center; }
   .pane.full > .in { width: min(560px, 100%); margin: auto 0; padding: 32px 0; }
   .pane.region > .in { width: min(620px, 100%); flex: 1; display: flex; flex-direction: column; }
   .hd { display: flex; align-items: center; gap: 12px; margin: 0 0 .45em; }
@@ -93,11 +90,11 @@
   .tiles li { aspect-ratio: 1; }
 
   /* case studies: their own full-screen place, scrolled like a page */
-  .case { position: fixed; inset: 0; z-index: 30; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
+  .case { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
   .case { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
   .case:focus { outline: none; }
   .case.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .4s; }
-  .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: var(--P) var(--P) 22px; background: var(--grain) repeat 0 0 / var(--grainSz), linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
+  .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: var(--P) var(--P) 22px; background: linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
   .cnav button { all: unset; pointer-events: auto; visibility: inherit; cursor: pointer; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--gtext); padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; }
   .cnav button:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; }
   .cbody { padding: 3vh var(--P) 20vh; max-width: 1180px; margin: 0 auto; box-sizing: border-box; color: var(--ink); }
@@ -142,8 +139,6 @@
 <body>
   <main id="main">
   <h1 id="name" aria-label="Alex Schenk"></h1>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="roughD" in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="roughS" x="-4%" y="-20%" width="108%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale=".55" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
-  <canvas id="grain" aria-hidden="true"></canvas>
   <canvas id="paper" aria-hidden="true"></canvas>
   <div id="printer" aria-hidden="true"></div>
   <header class="bar" id="bar"><button class="sayhi" id="sayhi" aria-haspopup="dialog"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>say hi</button><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
@@ -314,26 +309,6 @@
     </svg>`;
   }
 
-  // ------------------------------------------------------------------ film grain: fine, still, photographic; drawn at the screen's real pixel density
-  function drawGrain() {
-    const cv = document.getElementById("grain"), dark = document.body.classList.contains("dark"), dpr = devicePixelRatio || 1;
-    // one grain ≈ one CSS pixel on dense screens (so it survives on a phone), a touch finer on ordinary ones; the browser's smoothing softens it like film
-    const s = dpr >= 2 ? dpr / 1.35 : 1, W = Math.ceil(innerWidth * dpr / s), H = Math.ceil(innerHeight * dpr / s);
-    cv.width = W; cv.height = H; const x = cv.getContext("2d"), im = x.createImageData(W, H), d = im.data;
-    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const amp = dark ? 25 : 9;
-    for (let i = 0; i < d.length; i += 4) {
-      const g = (rnd() + rnd() + rnd() + rnd()) / 4 - .5;   // near-gaussian
-      if (dark) { d[i] = 255; d[i + 1] = 248; d[i + 2] = 236; d[i + 3] = Math.max(0, g) * 2 * amp * 2; }
-      else { d[i] = 40; d[i + 1] = 32; d[i + 2] = 24; d[i + 3] = Math.max(0, -g) * 2 * amp * 2; } }
-    x.putImageData(im, 0, 0);
-    // a small tile of the same grain for the full-screen views
-    const T = 256, tc = document.createElement("canvas"); tc.width = tc.height = T; const tx = tc.getContext("2d"), ti = tx.createImageData(T, T);
-    for (let i = 0; i < ti.data.length; i += 4) ti.data.set(d.subarray(i, i + 4), i);
-    tx.putImageData(ti, 0, 0);
-    document.body.style.setProperty("--grain", `url(${tc.toDataURL()})`); document.body.style.setProperty("--grainSz", `${T * s / dpr}px`);
-  }
-  drawGrain();
 
   // ------------------------------------------------------------------ layout (re-runs on every resize)
   const nameEl = document.getElementById("name"), pr = document.getElementById("printer"), cv = document.getElementById("paper");
@@ -374,7 +349,6 @@
     }
     // if the printer would crowd "say hi", it drops just below it
     const top = slotX - pw / 2 - side < P + say.offsetWidth + 14 ? P + say.offsetHeight + 16 : P;
-    document.getElementById("roughD").setAttribute("scale", Math.max(.45, Math.min(1.6, parseFloat(nameEl.style.fontSize) * .008)).toFixed(2));
     geo = { pw, side, slotX, top, P, region };
     placePanes();
     drawPrinter();
@@ -466,7 +440,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) Sound.wake(); });
 
   const themeTog = document.getElementById("themeTog"), soundTog = document.getElementById("soundTog");
-  function setTheme(dark) { document.body.classList.toggle("dark", dark); themeTog.setAttribute("aria-pressed", dark); localStorage.setItem("alex-theme", dark ? "dark" : "light"); drawGrain(); }
+  function setTheme(dark) { document.body.classList.toggle("dark", dark); themeTog.setAttribute("aria-pressed", dark); localStorage.setItem("alex-theme", dark ? "dark" : "light"); }
   function setSound(v) { Sound.set(v); soundTog.setAttribute("aria-pressed", v); localStorage.setItem("alex-sound", v ? "on" : "off"); }
   themeTog.onclick = () => setTheme(!document.body.classList.contains("dark"));
   soundTog.onclick = () => { const v = !Sound.on; setSound(v); if (v) flicker(450); };
@@ -606,7 +580,7 @@
     setTimeout(() => { const h = document.querySelector(".hand"); h.classList.add("wave"); h.addEventListener("animationend", () => h.classList.remove("wave"), { once: true }); }, 2600);
     sim.start(L);
     setTimeout(() => { last = { blocks: MAIN, i0: sim.print(MAIN) }; }, 1450);   // just before the flicker finishes
-    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawGrain(); nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true); else sim.start(layout()); }, 120); });
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true); else sim.start(layout()); }, 120); });
   });
   window.__printNext = printNext;
 </script>
