@@ -58,7 +58,7 @@
         for (const ch of s) { g.globalAlpha = inkAt(o.y) * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold) g.fillText(ch, x + .45, o.y); x += adv; }
       } else if (o.k === "hr") { g.globalAlpha = .85 * inkAt(o.y); for (let x = L.pad; x < pw - L.pad; x += 7) g.fillRect(x, o.y, 4, 1.3); }
       else if (o.k === "bar") { let x = L.pad; g.globalAlpha = .92 * inkAt(o.y); while (x < pw - L.pad - 4) { const w = 1 + Math.floor(rnd() * 3.2); g.fillRect(x, o.y, w, o.h); x += w + 1 + Math.floor(rnd() * 3); } }
-      else if (o.k === "photo" && photo) {
+      else if (o.k === "photo" && photo && photo.naturalWidth) {
         // the photo set in tiny type: each character's density stands in for a patch of the picture
         const RAMP = " .,:;-~=+*cxoe%#&$@";
         const w = o.w, h = o.h, x0 = (pw - w) / 2, cfs = Math.max(2.9, w / 92), cw = cfs * .6, ch = cfs * .92;

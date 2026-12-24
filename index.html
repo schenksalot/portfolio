@@ -1,17 +1,37 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alex Schenk</title>
-<meta name="description" content="Alex Schenk sees problems sideways. Strategy portfolio.">
+<title>Alex Schenk · sees problems sideways</title>
+<meta name="description" content="Alex Schenk sees problems sideways. A strategy portfolio: a law firm campaign, a Wikipedia brand brief, and six years building a band from nothing.">
+<link rel="canonical" href="https://schenksalot.com/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://schenksalot.com/">
+<meta property="og:title" content="Alex Schenk · sees problems sideways">
+<meta property="og:description" content="A strategy portfolio, printed on a receipt.">
+<meta property="og:image" content="https://schenksalot.com/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Alex Schenk in big green dot-matrix letters beside a receipt printer printing a receipt of ideas.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/Array/Fonts/WEB/fonts/Array-BoldWide.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Geist_Mono/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   @font-face { font-family: "Array"; src: url("assets/fonts/Array/Fonts/WEB/fonts/Array-BoldWide.woff2") format("woff2"); font-display: block; }
   @font-face { font-family: "Switzer"; src: url("assets/fonts/Switzer/Fonts/WEB/fonts/Switzer-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
   @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrains Mono/Fonts/WEB/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
-  @font-face { font-family: "Geist Mono"; src: url("assets/fonts/Geist_Mono/GeistMono-VariableFont_wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+  @font-face { font-family: "Geist Mono"; src: url("assets/fonts/Geist_Mono/GeistMono-Variable.woff2") format("woff2"), url("assets/fonts/Geist_Mono/GeistMono-VariableFont_wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
   * { box-sizing: border-box; }
 </style>
 <style>
-  :root { --green: #4f9d3a; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); }
-  body.dark { --green: #5fb847; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
+  :root { --green: #4f9d3a; --gtext: #3e8431; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); }
+  body.dark { --green: #5fb847; --gtext: #5fb847; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
+  /* --green is the display colour; --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
+  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
   #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
@@ -28,8 +48,8 @@
   .blink { animation: blink 2.8s steps(1, end) infinite; }
   @keyframes blink { 0%, 64% { opacity: 1; } 65%, 72% { opacity: .2; } 73%, 80% { opacity: 1; } 81%, 88% { opacity: .2; } 89% { opacity: 1; } }
   .bar { position: fixed; left: 18px; top: 16px; z-index: 1; display: flex; gap: 16px; align-items: center; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
-  .bar span { color: var(--green); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid transparent; transition: border-color .2s, opacity .2s; white-space: nowrap; }
-  .bar .sayhi, .bar span:hover { border-bottom-color: var(--green); }
+  .bar .sayhi { all: unset; color: var(--gtext); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+  .bar .sayhi:focus-visible, .keys a:focus-visible, .keys button:focus-visible, .credits summary:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; border-radius: 2px; }
   .bar .sayhi { margin-right: 8px; display: inline-flex; align-items: center; gap: 7px; }
   .hand { width: 14px; height: 14px; transform-origin: 65% 85%; margin-top: -2px; }
   .hand.wave, .sayhi:hover .hand { animation: wave 1.1s ease-in-out; }
@@ -46,7 +66,7 @@
   .sw:hover .knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
   .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; font: 12px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
   /* panels (say hi, extras): on wide screens they sit in the open space above the name; on narrow screens they take the whole screen */
-  .pane { position: fixed; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .35s; overflow: auto; user-select: text; -webkit-user-select: text; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; box-sizing: border-box; }
+  .pane { position: fixed; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .35s; overflow: auto; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; box-sizing: border-box; }
   .pane::-webkit-scrollbar { display: none; }
   .pane { visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
   .pane.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s; }
@@ -55,7 +75,7 @@
   .pane.region > .in { width: min(620px, 100%); flex: 1; display: flex; flex-direction: column; }
   .hd { display: flex; align-items: center; gap: 12px; margin: 0 0 .45em; }
   .hd h2, .hd h1 { font: 400 var(--hs, clamp(40px, 10vw, 72px))/.95 "Array"; color: var(--green); margin: 0; }
-  .x { all: unset; cursor: pointer; color: var(--green); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; flex: none; transition: background .2s; }
+  .x { all: unset; cursor: pointer; color: var(--gtext); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; flex: none; transition: background .2s; }
   .x:hover, .x:focus-visible { background: color-mix(in srgb, var(--green) 14%, transparent); }
   .x svg { width: 15px; height: 15px; }
   .in > p { margin: 0 0 1em; font-size: 16px; line-height: 1.45; color: var(--sub); max-width: 32em; }
@@ -65,7 +85,7 @@
   .box textarea { all: unset; display: block; flex: 1; box-sizing: border-box; font: 16px/1.5 "Switzer"; padding: 12px 14px 48px; color: var(--ink); white-space: pre-wrap; overflow: auto; }
   .box textarea::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); }
   .send { position: absolute; right: 7px; bottom: 7px; display: flex; gap: 4px; }
-  .send button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--green); transition: background .2s, color .2s; }
+  .send button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--gtext); transition: background .2s, color .2s; }
   .send button:hover, .send button:focus-visible { background: var(--green); color: var(--bg); }
   .send svg { width: 18px; height: 18px; }
   .tiles { list-style: none; padding: 0; margin: .4em 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
@@ -73,13 +93,13 @@
   .tiles li { aspect-ratio: 1; }
 
   /* case studies: their own full-screen place, scrolled like a page */
-  .case { position: fixed; inset: 0; z-index: 30; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
+  .case { position: fixed; inset: 0; z-index: 30; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
   .case { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
   .case:focus { outline: none; }
   .case.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .4s; }
   .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: var(--P) var(--P) 22px; background: var(--grain) repeat 0 0 / var(--grainSz), linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
-  .cnav button { all: unset; pointer-events: auto; visibility: inherit; cursor: pointer; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--green); padding-bottom: 2px; border-bottom: 1.5px solid var(--green); white-space: nowrap; }
-  .cnav button:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
+  .cnav button { all: unset; pointer-events: auto; visibility: inherit; cursor: pointer; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--gtext); padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; }
+  .cnav button:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; }
   .cbody { padding: 3vh var(--P) 20vh; max-width: 1180px; margin: 0 auto; box-sizing: border-box; color: var(--ink); }
   .kick { font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
   .cbody h1 { font: 400 clamp(46px, 10vw, 150px)/.9 "Array"; color: var(--green); margin: .3em 0 .35em; max-width: 9em; }
@@ -88,7 +108,7 @@
   .stats div { font: 12px/1.5 "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); max-width: 16em; }
   .stats b { display: block; font: 400 clamp(30px, 3.6vw, 48px)/1 "Array"; letter-spacing: 0; color: var(--ink); margin-bottom: 6px; }
   .sec { display: grid; grid-template-columns: minmax(130px, 1fr) 3.2fr; gap: 12px 40px; margin: 12vh 0 0; }
-  .sec > h3 { margin: .35em 0 0; font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--green); font-weight: 400; }
+  .sec > h2 { margin: .35em 0 0; font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--gtext); font-weight: 400; }
   .sec p { margin: 0 0 1em; font: 19px/1.55 "Switzer"; color: var(--sub); max-width: 34em; }
   .sec .pull { font: 400 clamp(38px, 6.4vw, 96px)/.95 "Array"; color: var(--ink); margin: 0 0 .35em; max-width: 11em; }
   .media { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin-top: 1.6em; }
@@ -100,37 +120,80 @@
   .dirs { list-style: none; padding: 0; margin: .4em 0 0; counter-reset: d; }
   .dirs li { font: 500 clamp(20px, 2.2vw, 28px)/1.3 "Switzer"; color: var(--ink); padding: 14px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
   .dirs li span { display: block; font: 16px/1.5 "Switzer"; color: var(--sub); margin-top: 4px; }
+  /* keyboard and screen-reader route through the receipt: hidden until it has focus */
+  .keys { position: fixed; z-index: 25; right: var(--P, 18px); bottom: var(--P, 18px); width: min(300px, calc(100vw - 36px)); background: #f7f6f1; color: #151515; padding: 16px 18px; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font: 12px/1.5 "Geist Mono", "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+  .keys:not(:focus-within) { position: absolute !important; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .keys h2 { font: 700 13px/1.3 "Geist Mono", monospace; margin: 0 0 8px; }
+  .keys ul { list-style: none; margin: 0; padding: 0; }
+  .keys li { margin: 0; }
+  .keys a, .keys button { all: unset; display: block; cursor: pointer; padding: 5px 0; color: #151515; }
+  .keys a:hover, .keys button:hover { text-decoration: underline; }
+  .keys hr { border: 0; border-top: 1px dashed #999; margin: 8px 0; }
+  body.nogl .keys { position: fixed !important; width: min(340px, calc(100vw - 36px)); height: auto; overflow: visible; clip-path: none; white-space: normal; padding: 18px 20px; top: calc(var(--P, 18px) + 50px); bottom: auto; right: var(--P, 18px); }
+  .credits { margin-top: 1.6em; font: 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .06em; color: var(--sub); }
+  .credits summary { cursor: pointer; text-transform: uppercase; letter-spacing: .14em; width: max-content; list-style: none; }
+  .credits summary::-webkit-details-marker { display: none; }
+  .credits summary::after { content: " +"; } .credits[open] summary::after { content: " –"; }
+  .credits p { margin: .6em 0 0; max-width: 46em; }
+  .credits a { color: inherit; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   @media (max-width: 760px) { .sec, .brief { grid-template-columns: 1fr; } .brief dt { padding-bottom: 0; border: 0; } .sec p { font-size: 17px; } }
 </style></head>
 <body>
-  <h1 id="name"></h1>
+  <main id="main">
+  <h1 id="name" aria-label="Alex Schenk"></h1>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="roughD" in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="roughS" x="-4%" y="-20%" width="108%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale=".55" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
-  <canvas id="grain"></canvas>
-  <canvas id="paper"></canvas>
-  <div id="printer"></div>
-  <div class="bar" id="bar"><span class="sayhi" id="sayhi"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>say hi</span><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
-      <svg class="a" viewBox="0 0 12 12"><circle cx="6" cy="6" r="2.3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M6 .9v1.2M6 9.9v1.2M.9 6h1.2M9.9 6h1.2M2.4 2.4l.85.85M8.75 8.75l.85.85M2.4 9.6l.85-.85M8.75 3.25l.85-.85"/></g></svg>
-      <svg class="b" viewBox="0 0 12 12"><path d="M8.6 7.9A3.9 3.9 0 0 1 4.1 3.4 3.9 3.9 0 1 0 8.6 7.9Z" fill="currentColor"/></svg></span></button>
+  <canvas id="grain" aria-hidden="true"></canvas>
+  <canvas id="paper" aria-hidden="true"></canvas>
+  <div id="printer" aria-hidden="true"></div>
+  <header class="bar" id="bar"><button class="sayhi" id="sayhi" aria-haspopup="dialog"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>say hi</button><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
+      <svg class="a" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="2.3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M6 .9v1.2M6 9.9v1.2M.9 6h1.2M9.9 6h1.2M2.4 2.4l.85.85M8.75 8.75l.85.85M2.4 9.6l.85-.85M8.75 3.25l.85-.85"/></g></svg>
+      <svg class="b" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.6 7.9A3.9 3.9 0 0 1 4.1 3.4 3.9 3.9 0 1 0 8.6 7.9Z" fill="currentColor"/></svg></span></button>
     <button class="sw" id="soundTog" aria-label="Sound" aria-pressed="false"><span class="knob">
-      <svg class="a" viewBox="0 0 12 12"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.9 4.6l2.6 2.8M10.5 4.6L7.9 7.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
-      <svg class="b" viewBox="0 0 12 12"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.6 4.3a2.4 2.4 0 0 1 0 3.4M9.2 2.9a4.4 4.4 0 0 1 0 6.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span></button></div>
-  <div class="toast" id="toast"></div>
+      <svg class="a" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.9 4.6l2.6 2.8M10.5 4.6L7.9 7.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+      <svg class="b" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.6 4.3a2.4 2.4 0 0 1 0 3.4M9.2 2.9a4.4 4.4 0 0 1 0 6.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span></button></header>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <nav class="keys" id="keys" aria-label="The receipt">
+    <h2>Alex Schenk</h2>
+    <p class="sr-only">Sees problems sideways. On screen, a receipt printer prints this list; with a keyboard or screen reader, use these links instead.</p>
+    <ul>
+      <li><button data-case="0">Divorce isn't D.I.Y. · law firm campaign, +24%</button></li>
+      <li><button data-case="1">Wikipedia · brand strategy brief</button></li>
+      <li><button data-case="2">Phrases · six years of a band, 400K streams</button></li>
+    </ul><hr>
+    <ul>
+      <li><button id="kAbout">Print the about receipt</button></li>
+      <li><button id="kHi" aria-haspopup="dialog">Say hi</button></li>
+      <li><button id="kEx" aria-haspopup="dialog">Extras</button></li>
+      <li><a href="https://www.linkedin.com/in/charlesalexanderschenk/" target="_blank" rel="noopener">LinkedIn<span class="sr-only"> (opens in a new tab)</span></a></li>
+      <li><a href="https://www.instagram.com/schenksalot/" target="_blank" rel="noopener">Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
+      <li><a href="assets/docs/alex-schenk-resume.pdf" target="_blank" rel="noopener">Resume (PDF)<span class="sr-only"> (opens in a new tab)</span></a></li>
+    </ul>
+    <div class="sr-only" id="aboutText"></div>
+  </nav>
+  </main>
+  <noscript><p style="position:fixed;inset:auto 18px 18px;font:15px/1.5 sans-serif;max-width:32em">This site prints itself on a receipt, which needs JavaScript. You can still reach Alex on <a href="https://www.linkedin.com/in/charlesalexanderschenk/">LinkedIn</a>, by <a href="mailto:c.alex.schenk@gmail.com">email</a>, or read the <a href="assets/docs/alex-schenk-resume.pdf">resume</a>.</p></noscript>
 
-  <div class="pane" id="msgOv" role="dialog" aria-label="Say hi"><div class="in">
-      <div class="hd"><h2>Say hi</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
-      <p>Write your message here, then send it via text or email.</p>
-      <div class="box"><textarea id="msgText" placeholder="Hey Alex, …" aria-label="Your message"></textarea>
+  <div class="pane" id="msgOv" role="dialog" aria-labelledby="msgH"><div class="in">
+      <div class="hd"><h2 id="msgH">Say hi</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      <p id="msgHint">Write your message here, then send it via text or email.</p>
+      <div class="box"><textarea id="msgText" placeholder="Hey Alex, …" aria-label="Your message" aria-describedby="msgHint"></textarea>
         <div class="send">
-          <button id="sendText" aria-label="Text it" title="Text it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5V16.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/></svg></button>
-          <button id="sendEmail" aria-label="Email it" title="Email it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></button>
+          <button id="sendText" aria-label="Send as a text message" title="Text it"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5V16.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/></svg></button>
+          <button id="sendEmail" aria-label="Send as an email" title="Email it"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></button>
         </div></div>
     </div></div>
-  <div class="pane" id="exOv" role="dialog" aria-label="Extras"><div class="in">
-      <div class="hd"><h2>Extras</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+  <div class="pane" id="exOv" role="dialog" aria-labelledby="exH"><div class="in">
+      <div class="hd"><h2 id="exH">Extras</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
       <p>The messy drawer. Photographs, paintings, doodles, music and design that don't fit anywhere else.</p>
       <ul class="tiles"><li>Photographs</li><li>Paintings</li><li>Doodles</li><li>Music</li><li>Design</li></ul>
+      <details class="credits"><summary>Sound credits</summary>
+        <p>Receipt printing, paper rustling, thin paper rip and ticket machine recordings are public domain (CC0) from Freesound: <a href="https://freesound.org/s/461879/" target="_blank" rel="noopener">15FPanska_KristynaHaupt</a>, <a href="https://freesound.org/s/653953/" target="_blank" rel="noopener">12beesinatrenchcoat</a>, <a href="https://freesound.org/s/723881/" target="_blank" rel="noopener">matucha</a>, <a href="https://freesound.org/s/772976/" target="_blank" rel="noopener">Licorne_En_Fer</a>.</p>
+        <p>“<a href="https://freesound.org/s/706516/" target="_blank" rel="noopener">Crumpling paper 019</a>” by tosha73, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, trimmed and level-matched.</p>
+        <p>All clips trimmed and edited for this site.</p>
+      </details>
     </div></div>
-  <div class="case" id="case" role="dialog" aria-label="Case study" tabindex="-1">
+  <div class="case" id="case" role="dialog" aria-modal="true" aria-label="Case study" tabindex="-1">
     <nav class="cnav"><button id="caseBack">← back</button><button id="caseNext">next idea →</button></nav>
     <article class="cbody" id="caseBody"></article>
   </div>
@@ -283,7 +346,7 @@
     const say = document.getElementById("bar"); say.style.left = P + "px"; say.style.top = P + "px";
     document.body.style.setProperty("--P", P + "px"); let region = null;
     nameEl.innerHTML = narrow ? "Alex Schenk" : "Alex<br>Schenk";
-    chars = splitChars(nameEl);
+    chars = splitChars(nameEl); chars.forEach((c) => c.setAttribute("aria-hidden", "true"));   // the h1's aria-label reads the name once, not letter by letter
     nameEl.style.fontSize = "100px"; nameEl.style.transform = "none";
     const w100 = nameEl.offsetWidth, h100 = nameEl.offsetHeight;
     let slotX, pw, side;
@@ -326,7 +389,8 @@
   // ------------------------------------------------------------------ the name: flickers in; a click flickers it again
   const FLICK2 = [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .12, offset: .35 }, { opacity: 1, offset: .5 }, { opacity: .4, offset: .62 }, { opacity: 1, offset: .7 }, { opacity: 1 }].map((k) => ({ ...k, easing: "steps(1, end)" }));
   let flickRun = 0;
-  const flicker = (spread = 1000) => { nameEl.style.opacity = 1; const dur = 700, run = ++flickRun;
+  const RM = matchMedia("(prefers-reduced-motion: reduce)");
+  const flicker = (spread = 1000) => { nameEl.style.opacity = 1; if (RM.matches) return; const dur = 700, run = ++flickRun;
     const pend = chars.map((c, k) => ({ k, a: c.animate(FLICK2, { duration: dur, delay: 150 + Math.random() * spread, fill: "backwards" }), next: 0 }));
     // each letter rings a soft note each time it actually blinks on (offsets .2, .5, .7); the last blink rings fullest
     const ON = [[.2, .4], [.5, .3], [.7, 1]];
@@ -391,7 +455,7 @@
   function setSound(v) { Sound.set(v); soundTog.setAttribute("aria-pressed", v); localStorage.setItem("alex-sound", v ? "on" : "off"); }
   themeTog.onclick = () => setTheme(!document.body.classList.contains("dark"));
   soundTog.onclick = () => { const v = !Sound.on; setSound(v); if (v) flicker(450); };
-  setTheme(localStorage.getItem("alex-theme") === "dark");
+  { const t = localStorage.getItem("alex-theme"); setTheme(t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches); }
   setSound(false);   // browsers only allow sound after a click, so it always starts off
 
   // ------------------------------------------------------------------ printing sequence: receipt → customer copy → receipt … → out of ink
@@ -419,9 +483,19 @@
       else { ["left", "top", "width", "height", "--hs"].forEach((k) => p.style.removeProperty(k)); }
     });
   }
-  const close = (p) => p.classList.remove("on");
-  const open = (o) => { panes.forEach((p) => p !== o && close(p)); o.classList.add("on"); o.scrollTop = 0;
-    if (o === msgOv) setTimeout(() => document.getElementById("msgText").focus({ preventScroll: true }), 200); };
+  // full-screen views shut everything behind them off from keyboard and screen readers; closing hands focus back to whatever opened them
+  let opener = null;
+  function syncInert() {
+    const caseOn = caseEl.classList.contains("on"), fullOn = panes.some((p) => p.classList.contains("on") && p.classList.contains("full"));
+    [nameEl, document.getElementById("bar"), pr, document.getElementById("keys")].forEach((el) => el.inert = caseOn || fullOn);
+    panes.forEach((p) => { p.inert = caseOn; p.setAttribute("aria-modal", p.classList.contains("full") ? "true" : "false"); });
+  }
+  const restore = () => { const o = opener; opener = null; if (o && document.contains(o) && !o.closest("[inert]")) setTimeout(() => o.focus({ preventScroll: true }), 30); };
+  const close = (p) => { if (!p.classList.contains("on")) return; p.classList.remove("on"); syncInert(); restore(); };
+  const open = (o) => { const a = document.activeElement; panes.forEach((p) => p !== o && p.classList.remove("on"));
+    if (!o.classList.contains("on")) opener = a && a !== document.body ? a : null;
+    o.classList.add("on"); o.scrollTop = 0; syncInert();
+    setTimeout(() => (o === msgOv ? document.getElementById("msgText") : o.querySelector(".x")).focus({ preventScroll: true }), 60); };
   document.querySelectorAll("[data-close]").forEach((x) => x.onclick = () => close(x.closest(".pane")));
   // the receipt doesn't react to what happens inside a panel or a case study
   [...panes, document.getElementById("case")].forEach((el) => ["pointerdown", "pointermove", "pointerup", "wheel", "dblclick"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true })));
@@ -472,33 +546,47 @@
     const C = CASES[i];
     caseBody.innerHTML = `<div class="kick">${C.kind} · ${C.year}</div><h1>${C.name}</h1><p class="kernel">${C.kernel}</p>
       <div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>
-      ${C.secs.map((S) => `<section class="sec"><h3>${S.h}</h3><div>
+      ${C.secs.map((S) => `<section class="sec"><h2>${S.h}</h2><div>
         ${S.pull ? `<p class="pull">${S.pull}</p>` : ""}${(S.p || []).map((t) => `<p>${t}</p>`).join("")}
         ${S.brief ? `<dl class="brief">${S.brief.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>` : ""}
         ${S.dirs ? `<ul class="dirs">${S.dirs.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : ""}
         ${media(S.media)}</div></section>`).join("")}`;
     caseNext.textContent = i === CASES.length - 1 ? "about →" : "next idea →";
     caseEl.scrollTop = 0; caseEl.setAttribute("aria-label", C.name);
-    splitChars(caseBody.querySelector("h1")).forEach((c) => c.animate(FLICK2, { duration: 700, delay: 120 + Math.random() * 500, fill: "backwards" }));
+    if (!RM.matches) splitChars(caseBody.querySelector("h1")).forEach((c) => c.animate(FLICK2, { duration: 700, delay: 120 + Math.random() * 500, fill: "backwards" }));
   }
-  function openCase(i) { caseI = i; panes.forEach(close); renderCase(i); caseEl.classList.add("on"); caseEl.focus({ preventScroll: true }); }
-  function closeCase() { caseEl.classList.remove("on"); caseI = -1; }
+  function openCase(i) { const a = document.activeElement; if (caseI < 0) opener = a && a !== document.body ? a : null;
+    caseI = i; panes.forEach((p) => p.classList.remove("on")); renderCase(i); caseEl.classList.add("on"); syncInert(); caseEl.focus({ preventScroll: true }); }
+  function closeCase() { caseEl.classList.remove("on"); caseI = -1; syncInert(); restore(); }
   document.getElementById("caseBack").onclick = closeCase;
   caseNext.onclick = () => { if (caseI < CASES.length - 1) renderCase(++caseI); else { closeCase(); setTimeout(printAbout, 450); } };
   // "about" from the last idea: back home, and the machine prints the customer copy
   function printAbout() { if (!sim) return; if (sim.state().printing) return setTimeout(printAbout, 200); if (!out) seq = seq % 2 ? seq + 1 : seq; printNext("about"); }
 
+  // the keyboard / screen-reader route mirrors the receipt
+  document.querySelectorAll("#keys [data-case]").forEach((b) => b.onclick = () => openCase(+b.dataset.case));
+  document.getElementById("kAbout").onclick = () => printAbout();
+  document.getElementById("kHi").onclick = () => open(msgOv);
+  document.getElementById("kEx").onclick = () => open(exOv);
+  document.querySelector(".credits").addEventListener("toggle", (e) => { if (e.target.open) exOv.scrollTo({ top: exOv.scrollHeight, behavior: RM.matches ? "auto" : "smooth" }); });
+  document.getElementById("aboutText").textContent = "About Alex. " + ABOUT.filter((b) => b.t === "wrap").map((b) => b.s).join(" ");
+
   // ------------------------------------------------------------------ go
   const photo = new Image(); photo.src = "assets/img/alex-3.png";
-  Promise.all([document.fonts.load('100px Array'), document.fonts.load('16px "Geist Mono"'), photo.decode()]).then(() => {
-    sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 3600, sfx,
+  // without WebGL there's no paper: the name still flickers in and the receipt's contents show as a plain list
+  function noPaper() { document.body.classList.add("nogl"); layout(); pr.style.display = "none"; flicker(1000);
+    addEventListener("resize", () => layout()); }
+  const loaded = (pr) => pr.catch(() => {});
+  Promise.all([loaded(document.fonts.load('100px Array')), loaded(document.fonts.load('16px "Geist Mono"')), loaded(photo.decode())]).then(() => {
+    try { sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 3600, sfx,
       onItem: (id) => {
         if (id[0] === "p") openCase(+id[1]);
         else if (id === "scan") { Sound.beep(); setTimeout(() => open(exOv), 350); }
         else if (id === "say") open(msgOv);
         else if (LINKS[id.slice(2)]) window.open(LINKS[id.slice(2)], "_blank", "noopener");
       },
-      onTear: () => setTimeout(() => printNext("tear"), 700) });
+      onTear: () => setTimeout(() => printNext("tear"), 700) }); } catch (e) { console.warn(e); sim = null; }
+    if (!sim) return noPaper();
     const L = layout(); flicker(1000);
     setTimeout(() => { const h = document.querySelector(".hand"); h.classList.add("wave"); h.addEventListener("animationend", () => h.classList.remove("wave"), { once: true }); }, 2600);
     sim.start(L);
