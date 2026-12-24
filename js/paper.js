@@ -428,19 +428,22 @@
       return null;
     }
     const itemAt = (h) => h && items.find((it) => h.u >= it.u0 && h.u <= it.u1 && (it.u0 > Lv - 2000) && h.u < Lv) || null;
-    let down = null, last = null, clickT;
+    let down = null, last = null, clickT, laserT;
     function unproj(mx, my, z) { const s = (F - z) / F; return [W / 2 + (mx - W / 2) * s, H / 2 + (my - H / 2) * s]; }
     api.rmax = 0;
     addEventListener("wheel", (e) => { if (o.blocked && o.blocked()) return; Rt = Math.max(0, Math.min(api.rmax, Rt + e.deltaY)); }, { passive: true });
     addEventListener("pointerdown", (e) => {
       if (o.blocked && o.blocked()) return;
       const h = hit(e.clientX, e.clientY), touch = e.pointerType === "touch"; if (!h && !touch) return;
+      // a finger on the barcode shows the laser where it lands (there's no hover on touch screens)
+      if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } }
       e.preventDefault(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab" };
       document.body.style.cursor = "grabbing";
     });
     addEventListener("pointermove", (e) => {
       if (down) {
         if (down.touch && !down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.mode = (down.pinned || Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x) * 1.3) ? "scroll" : "grab";
+        if (down.touch && down.mode && scanItem) scanItem = null;
         if (down.mode === "scroll") { down.moved = true; Rt = Math.max(0, Math.min(api.rmax, Rt - (e.clientY - down.ly))); down.ly = e.clientY; return; }
         if (down.mode !== "grab") return;
         if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5 && !down.pinned) { down.moved = true; hold = { i: down.h.i, x: 0, y: 0, z: P[down.h.i * 3 + 2] }; hoverItem = null; }
@@ -456,6 +459,7 @@
       document.body.style.cursor = it ? "pointer" : h ? "grab" : "";
     });
     addEventListener("pointerup", () => {
+      if (down && down.touch && scanItem) { clearTimeout(laserT); laserT = setTimeout(() => { if (!down) scanItem = null; }, 900); }
       if (down && !down.moved && down.h) { const it = itemAt(down.h); if (it) { clearTimeout(clickT); clickT = setTimeout(() => o.onItem && o.onItem(it.id), 260); } }
       down = null; hold = null; document.body.style.cursor = "";
     });
