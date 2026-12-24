@@ -1,10 +1,510 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Alex Schenk</title>
-</head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex Schenk</title>
+<meta name="description" content="Alex Schenk sees problems sideways. Strategy portfolio.">
+<style>
+  @font-face { font-family: "Array"; src: url("assets/fonts/Array/Fonts/WEB/fonts/Array-BoldWide.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Switzer"; src: url("assets/fonts/Switzer/Fonts/WEB/fonts/Switzer-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/JetBrains Mono/Fonts/WEB/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url("assets/fonts/Geist_Mono/GeistMono-VariableFont_wght.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+  * { box-sizing: border-box; }
+</style>
+<style>
+  :root { --green: #4f9d3a; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); }
+  body.dark { --green: #5fb847; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
+  #paper { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+  #printer { position: fixed; z-index: 4; }
+  /* film grain over the background only: above the name and top bar, below the receipt and printer */
+  #grain { position: fixed; inset: 0; z-index: 2; pointer-events: none; width: 100vw; height: 100vh; }
+  #name { filter: url(#rough); } .bar { filter: url(#roughS); }
+  #printer svg { display: block; overflow: visible; }
+  #btn { cursor: pointer; }
+  #btn .cap { transition: transform .08s; transform-box: fill-box; }
+  #btn:active .cap { transform: translateY(1.6px); }
+  #btn:active .capShadow { opacity: .2; }
+  .blink { animation: blink 2.8s steps(1, end) infinite; }
+  @keyframes blink { 0%, 64% { opacity: 1; } 65%, 72% { opacity: .2; } 73%, 80% { opacity: 1; } 81%, 88% { opacity: .2; } 89% { opacity: 1; } }
+  .bar { position: fixed; left: 18px; top: 16px; z-index: 1; display: flex; gap: 16px; align-items: center; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
+  .bar span { color: var(--green); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid transparent; transition: border-color .2s, opacity .2s; white-space: nowrap; }
+  .bar .sayhi, .bar span:hover { border-bottom-color: var(--green); }
+  .bar .sayhi { margin-right: 8px; display: inline-flex; align-items: center; gap: 7px; }
+  .hand { width: 14px; height: 14px; transform-origin: 65% 85%; margin-top: -2px; }
+  .hand.wave, .sayhi:hover .hand { animation: wave 1.1s ease-in-out; }
+  @keyframes wave { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(16deg); } 26% { transform: rotate(-9deg); } 40% { transform: rotate(14deg); } 54% { transform: rotate(-5deg); } 68% { transform: rotate(9deg); } 82% { transform: rotate(0); } }
+  .sw { all: unset; box-sizing: border-box; position: relative; width: 38px; height: 21px; border-radius: 99px; border: 1.5px solid var(--green); cursor: pointer; transition: background .25s; }
+  .sw:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .sw .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); color: var(--bg); display: grid; place-items: center; transition: transform .28s cubic-bezier(.3,1.4,.5,1), background .25s; }
+  .sw svg { position: absolute; left: 2px; top: 2px; display: block; width: 10px; height: 10px; transition: opacity .2s, transform .28s; }
+  .sw .b { opacity: 0; transform: rotate(-60deg) scale(.6); }
+  .sw[aria-pressed="true"] { background: color-mix(in srgb, var(--green) 18%, transparent); }
+  .sw[aria-pressed="true"] .knob { transform: translateX(17px); }
+  .sw[aria-pressed="true"] .a { opacity: 0; transform: rotate(60deg) scale(.6); }
+  .sw[aria-pressed="true"] .b { opacity: 1; transform: none; }
+  .sw:hover .knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; font: 12px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  /* panels (say hi, extras): on wide screens they sit in the open space above the name; on narrow screens they take the whole screen */
+  .pane { position: fixed; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .35s; overflow: auto; user-select: text; -webkit-user-select: text; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; box-sizing: border-box; }
+  .pane::-webkit-scrollbar { display: none; }
+  .pane { visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+  .pane.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s; }
+  .pane.full { inset: 0; z-index: 20; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); padding: var(--P); align-items: center; }
+  .pane.full > .in { width: min(560px, 100%); margin: auto 0; padding: 32px 0; }
+  .pane.region > .in { width: min(620px, 100%); flex: 1; display: flex; flex-direction: column; }
+  .hd { display: flex; align-items: center; gap: 12px; margin: 0 0 .45em; }
+  .hd h2, .hd h1 { font: 400 var(--hs, clamp(40px, 10vw, 72px))/.95 "Array"; color: var(--green); margin: 0; }
+  .x { all: unset; cursor: pointer; color: var(--green); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; flex: none; transition: background .2s; }
+  .x:hover, .x:focus-visible { background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .x svg { width: 15px; height: 15px; }
+  .in > p { margin: 0 0 1em; font-size: 16px; line-height: 1.45; color: var(--sub); max-width: 32em; }
+  .box { position: relative; display: flex; flex: 1; min-height: 110px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--bg); transition: border-color .2s, box-shadow .2s; }
+  .pane.full .box { flex: none; height: min(42vh, 260px); }
+  .box:focus-within { border-color: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 16%, transparent); }
+  .box textarea { all: unset; display: block; flex: 1; box-sizing: border-box; font: 16px/1.5 "Switzer"; padding: 12px 14px 48px; color: var(--ink); white-space: pre-wrap; overflow: auto; }
+  .box textarea::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .send { position: absolute; right: 7px; bottom: 7px; display: flex; gap: 4px; }
+  .send button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--green); transition: background .2s, color .2s; }
+  .send button:hover, .send button:focus-visible { background: var(--green); color: var(--bg); }
+  .send svg { width: 18px; height: 18px; }
+  .tiles { list-style: none; padding: 0; margin: .4em 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .ph, .tiles li { border-radius: 6px; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ink) 7%, var(--bg)) 0 8px, color-mix(in srgb, var(--ink) 2%, var(--bg)) 8px 16px); display: grid; place-items: end start; padding: 12px; box-sizing: border-box; font: 11px "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--sub); }
+  .tiles li { aspect-ratio: 1; }
+
+  /* case studies: their own full-screen place, scrolled like a page */
+  .case { position: fixed; inset: 0; z-index: 30; background: var(--bg) var(--grain) repeat; background-size: var(--grainSz); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
+  .case { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+  .case:focus { outline: none; }
+  .case.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .4s; }
+  .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: var(--P) var(--P) 22px; background: var(--grain) repeat 0 0 / var(--grainSz), linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
+  .cnav button { all: unset; pointer-events: auto; visibility: inherit; cursor: pointer; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--green); padding-bottom: 2px; border-bottom: 1.5px solid var(--green); white-space: nowrap; }
+  .cnav button:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
+  .cbody { padding: 3vh var(--P) 20vh; max-width: 1180px; margin: 0 auto; box-sizing: border-box; color: var(--ink); }
+  .kick { font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
+  .cbody h1 { font: 400 clamp(46px, 10vw, 150px)/.9 "Array"; color: var(--green); margin: .3em 0 .35em; max-width: 9em; }
+  .kernel { font: 600 clamp(26px, 3.6vw, 50px)/1.1 "Switzer"; letter-spacing: -.025em; max-width: 17em; margin: 0; }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px 56px; margin: 7vh 0 0; }
+  .stats div { font: 12px/1.5 "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); max-width: 16em; }
+  .stats b { display: block; font: 400 clamp(30px, 3.6vw, 48px)/1 "Array"; letter-spacing: 0; color: var(--ink); margin-bottom: 6px; }
+  .sec { display: grid; grid-template-columns: minmax(130px, 1fr) 3.2fr; gap: 12px 40px; margin: 12vh 0 0; }
+  .sec > h3 { margin: .35em 0 0; font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--green); font-weight: 400; }
+  .sec p { margin: 0 0 1em; font: 19px/1.55 "Switzer"; color: var(--sub); max-width: 34em; }
+  .sec .pull { font: 400 clamp(38px, 6.4vw, 96px)/.95 "Array"; color: var(--ink); margin: 0 0 .35em; max-width: 11em; }
+  .media { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin-top: 1.6em; }
+  .media .ph.span { grid-column: 1 / -1; }
+  .brief { margin: 0; display: grid; grid-template-columns: minmax(120px, 1fr) 3fr; border-top: 1.5px solid var(--ink); }
+  .brief dt, .brief dd { margin: 0; padding: 16px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+  .brief dt { font: 11px/1.9 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); padding-right: 16px; }
+  .brief dd { font: 500 clamp(18px, 1.9vw, 24px)/1.35 "Switzer"; color: var(--ink); }
+  .dirs { list-style: none; padding: 0; margin: .4em 0 0; counter-reset: d; }
+  .dirs li { font: 500 clamp(20px, 2.2vw, 28px)/1.3 "Switzer"; color: var(--ink); padding: 14px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+  .dirs li span { display: block; font: 16px/1.5 "Switzer"; color: var(--sub); margin-top: 4px; }
+  @media (max-width: 760px) { .sec, .brief { grid-template-columns: 1fr; } .brief dt { padding-bottom: 0; border: 0; } .sec p { font-size: 17px; } }
+</style></head>
 <body>
-</body>
-</html>
+  <h1 id="name"></h1>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="1" seed="4" result="n"/><feDisplacementMap id="roughD" in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="roughS" x="-4%" y="-20%" width="108%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale=".55" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+  <canvas id="grain"></canvas>
+  <canvas id="paper"></canvas>
+  <div id="printer"></div>
+  <div class="bar" id="bar"><span class="sayhi" id="sayhi"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>say hi</span><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
+      <svg class="a" viewBox="0 0 12 12"><circle cx="6" cy="6" r="2.3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M6 .9v1.2M6 9.9v1.2M.9 6h1.2M9.9 6h1.2M2.4 2.4l.85.85M8.75 8.75l.85.85M2.4 9.6l.85-.85M8.75 3.25l.85-.85"/></g></svg>
+      <svg class="b" viewBox="0 0 12 12"><path d="M8.6 7.9A3.9 3.9 0 0 1 4.1 3.4 3.9 3.9 0 1 0 8.6 7.9Z" fill="currentColor"/></svg></span></button>
+    <button class="sw" id="soundTog" aria-label="Sound" aria-pressed="false"><span class="knob">
+      <svg class="a" viewBox="0 0 12 12"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.9 4.6l2.6 2.8M10.5 4.6L7.9 7.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+      <svg class="b" viewBox="0 0 12 12"><path d="M1.6 4.4h1.9L6 2.4v7.2L3.5 7.6H1.6Z" fill="currentColor"/><path d="M7.6 4.3a2.4 2.4 0 0 1 0 3.4M9.2 2.9a4.4 4.4 0 0 1 0 6.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span></button></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="pane" id="msgOv" role="dialog" aria-label="Say hi"><div class="in">
+      <div class="hd"><h2>Say hi</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      <p>Write your message here, then send it via text or email.</p>
+      <div class="box"><textarea id="msgText" placeholder="Hey Alex, …" aria-label="Your message"></textarea>
+        <div class="send">
+          <button id="sendText" aria-label="Text it" title="Text it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5V16.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/></svg></button>
+          <button id="sendEmail" aria-label="Email it" title="Email it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></button>
+        </div></div>
+    </div></div>
+  <div class="pane" id="exOv" role="dialog" aria-label="Extras"><div class="in">
+      <div class="hd"><h2>Extras</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      <p>The messy drawer. Photographs, paintings, doodles, music and design that don't fit anywhere else.</p>
+      <ul class="tiles"><li>Photographs</li><li>Paintings</li><li>Doodles</li><li>Music</li><li>Design</li></ul>
+    </div></div>
+  <div class="case" id="case" role="dialog" aria-label="Case study" tabindex="-1">
+    <nav class="cnav"><button id="caseBack">← back</button><button id="caseNext">next idea →</button></nav>
+    <article class="cbody" id="caseBody"></article>
+  </div>
+<script>
+  // split a node's text into one span per letter (for the flicker)
+  window.splitChars = function (node) {
+    const walk = (n) => { if (n.nodeType === 3) { const f = document.createDocumentFragment();
+      [...n.textContent].forEach((ch) => { const s = document.createElement("span"); s.className = "ch"; s.textContent = ch; f.append(s); }); n.replaceWith(f); }
+      else [...n.childNodes].forEach(walk); };
+    walk(node); return [...node.querySelectorAll(".ch")];
+  };
+</script>
+<script src="js/paper.js"></script>
+<script>
+  const GREEN = "#4f9d3a";
+  const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
+  const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf" };
+  const today = () => new Date().toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
+  const toast = (s) => { const t = document.getElementById("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1700); };
+
+  // ------------------------------------------------------------------ what the machine prints
+  const MAIN = [
+    { t: "c", s: `*** ${today()} ***` },
+    { t: "big", s: "ALEX SCHENK" },
+    { t: "c", s: "sees problems sideways" },
+    { t: "hr" },
+    { t: "c", s: "— ideas —" },
+    { t: "gap", h: 4 },
+    { t: "item", l: "Divorce isn't D.I.Y.", r: "+24%", note: "The cheap option cost more.", sub: "law firm campaign · 2026", id: "p0" },
+    { t: "item", l: "Wikipedia (spec)", r: "1 brief", note: "An answer is only the beginning.", sub: "brand strategy · 2026", id: "p1" },
+    { t: "item", l: "Phrases (the band)", r: "400K", note: "Opposing forces make the best ideas.", sub: "six years of a band · 2019–now", id: "p2" },
+    { t: "hr" },
+    { t: "row", l: "subtotal", r: "creativity" },
+    { t: "row", l: "total", r: "hire me", bold: true },
+    { t: "bar", id: "scan", kind: "scan" },
+    { t: "c", s: "no returns. keep the receipt." },
+  ];
+  const ABOUT = [
+    { t: "c", s: "*** customer copy ***" },
+    { t: "big", s: "ABOUT ALEX" },
+    { t: "photo", crop: [.2, .02, .6, .8], ratio: (.8 * 596) / (.6 * 800), scale: .68, gamma: .6 },
+    { t: "hr" },
+    { t: "wrap", s: "Finance taught me numbers. A band taught me audiences. EMT shifts and ski patrol taught me to stay calm when it counts. Lifeguarding taught me to watch everything at once. A law firm taught me to make a dry thing land." },
+    { t: "wrap", s: "I see problems sideways because I've stood in a lot of different places. Perspective is everything." },
+    { t: "hr" },
+    { t: "item", l: "LinkedIn", r: "↗", id: "l:LinkedIn" },
+    { t: "item", l: "Instagram", r: "↗", id: "l:Instagram" },
+    { t: "item", l: "Resume", r: "pdf", id: "l:Resume" },
+    { t: "hr" },
+    { t: "c", s: "thank you. come again." },
+  ];
+  const OUT = [
+    { t: "c", s: "*** printer notice ***" },
+    { t: "big", s: "OUT OF INK" },
+    { t: "c", s: "refill it by refreshing the page." },
+    { t: "hr" },
+    { t: "link", s: "→ or say hi ←", id: "say" },
+  ];
+
+  // ------------------------------------------------------------------ the dispenser
+  function printerSVG(pw, side, state) {
+    const W = Math.round(pw + side * 2), H = 100, sl = side;
+    const teeth = Array.from({ length: Math.ceil((pw + 20) / 5) }, (_, k) => `L${Math.min(sl + pw + 10, sl + pw + 10 - k * 5 - 2.5)} 91.6 L${Math.max(sl - 10, sl + pw + 10 - (k + 1) * 5)} 88.4`).join(" ");
+    const ledCol = state === "out" ? "#c8462f" : GREEN, bx = W - 34;
+    const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="4.6" fill="#050506"/><circle cx="${x}" cy="${y}" r="4.6" fill="none" stroke="rgba(255,255,255,.1)" stroke-width=".6"/>
+        <circle cx="${x}" cy="${y}" r="3.7" fill="url(#gsc)"/><circle cx="${x}" cy="${y}" r="3.7" fill="url(#gsh)"/>
+        <path d="M${x - 2.1} ${y} H${x + 2.1} M${x} ${y - 2.1} V${y + 2.1}" stroke="#2a2c2f" stroke-width="1.05" stroke-linecap="round"/>
+        <path d="M${x - 2.1} ${y + .5} H${x + 2.1} M${x + .5} ${y - 2.1} V${y + 2.1}" stroke="rgba(255,255,255,.45)" stroke-width=".4" stroke-linecap="round"/>`;
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3d42"/><stop offset=".08" stop-color="#26262a"/><stop offset=".5" stop-color="#151517"/><stop offset=".92" stop-color="#0b0b0c"/><stop offset="1" stop-color="#1e1e21"/></linearGradient>
+        <linearGradient id="gspec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".35" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="gsweep" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".28" stop-color="#fff" stop-opacity="0"/><stop offset=".36" stop-color="#fff" stop-opacity=".07"/><stop offset=".43" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset=".66" stop-color="#fff" stop-opacity=".035"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".06" stop-color="#000" stop-opacity="0"/><stop offset=".94" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+        <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset=".12" stop-color="#0d0d0e"/><stop offset=".75" stop-color="#121214"/><stop offset="1" stop-color="#2a2a2e"/></linearGradient>
+        <linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c6166"/><stop offset=".18" stop-color="#eef1f3"/><stop offset=".42" stop-color="#9aa0a6"/><stop offset=".62" stop-color="#c9ced2"/><stop offset="1" stop-color="#5a5f64"/></linearGradient>
+        <linearGradient id="gbr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".2" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#000" stop-opacity=".05"/><stop offset=".8" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+        <linearGradient id="gcap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d63"/><stop offset=".45" stop-color="#2e2e33"/><stop offset="1" stop-color="#1a1a1d"/></linearGradient>
+        <linearGradient id="gsc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f3f4"/><stop offset=".45" stop-color="#9da2a7"/><stop offset=".55" stop-color="#7d8287"/><stop offset="1" stop-color="#d4d7da"/></linearGradient>
+        <radialGradient id="gsh" cx=".32" cy=".28" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <filter id="fb" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+        <filter id="fs1" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation=".8"/></filter>
+      </defs>
+      <rect x="12" y="16" width="${W - 24}" height="78" rx="16" fill="#000" opacity=".42" filter="url(#fb)" transform="translate(4 10)"/>
+      <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gb)"/>
+      <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gs)"/>
+      <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gsweep)"/>
+      <path d="M18 1.6 H${W - 18} Q${W - 3.6} 1.6 ${W - 3.6} 16 V24 H3.6 V16 Q3.6 1.6 18 1.6 Z" fill="url(#gspec)"/>
+      <rect x="3.5" y="1.5" width="${W - 7}" height="85" rx="14.5" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1"/>
+      <path d="M16 1.9 H${W - 16}" stroke="rgba(255,255,255,.55)" stroke-width=".8" stroke-linecap="round"/>
+      <path d="M5 50 H${W - 5}" stroke="rgba(0,0,0,.8)" stroke-width="1.1"/><path d="M5 51.3 H${W - 5}" stroke="rgba(255,255,255,.16)" stroke-width=".7"/>
+      <path d="M3 58 H${W - 3} V72 Q${W - 3} 87 ${W - 18} 87 H18 Q3 87 3 72 Z" fill="url(#gl)"/>
+      <path d="M4 58.4 H${W - 4}" stroke="rgba(255,255,255,.2)" stroke-width=".7"/>
+      <rect x="14" y="60" width="${W - 28}" height="5" rx="2.5" fill="#fff" opacity=".05"/>
+      ${screw(16, 70)}${screw(W - 16, 70)}
+      <circle cx="${bx - 31}" cy="27" r="3.4" fill="#050506"/><circle cx="${bx - 31}" cy="27" r="2.4" fill="${ledCol}" class="${state === "ready" ? "blink" : ""}"/><circle cx="${bx - 31.7}" cy="26.3" r=".7" fill="#fff" opacity=".6"/>
+      <g id="btn">
+        <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="#040405"/>
+        <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="none" stroke="rgba(255,255,255,.12)" stroke-width=".8"/>
+        <rect class="capShadow" x="${bx - 18}" y="20.5" width="36" height="16" rx="4.5" fill="#000" opacity=".6"/>
+        <g class="cap">
+          <rect x="${bx - 18}" y="18.4" width="36" height="16" rx="4.5" fill="url(#gcap)"/>
+          <rect x="${bx - 17}" y="18.9" width="34" height="6" rx="3" fill="#fff" opacity=".13"/>
+          <rect x="${bx - 16.5}" y="19.1" width="33" height=".9" rx=".45" fill="rgba(255,255,255,.5)"/>
+          <text x="${bx}" y="29.4" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.6" font-weight="700" letter-spacing="1.3" fill="rgba(255,255,255,.85)">PRINT</text>
+        </g>
+        <rect x="${bx - 24}" y="12" width="48" height="30" fill="transparent"/>
+      </g>
+      <!-- the mouth: a dark groove the paper comes out of, with a steel tear bar seated in it -->
+      <rect x="${sl - 12}" y="78.5" width="${pw + 24}" height="8.5" rx="2" fill="#020203"/>
+      <rect x="${sl - 12}" y="78.5" width="${pw + 24}" height="1.2" fill="rgba(255,255,255,.08)"/>
+      <rect x="${sl - 10}" y="81.5" width="${pw + 20}" height="6.5" fill="#000" opacity=".7" filter="url(#fs1)"/>
+      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="url(#gm)"/>
+      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="url(#gbr)"/>
+      <path d="M${sl - 10} 82.4 H${sl + pw + 10}" stroke="rgba(255,255,255,.8)" stroke-width=".5"/>
+      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="none" stroke="#2b2e31" stroke-width=".45"/>
+      <rect x="${sl - 12}" y="80.6" width="${pw + 24}" height="1.6" fill="#08080a"/>
+    </svg>`;
+  }
+
+  // ------------------------------------------------------------------ film grain: fine, still, photographic; drawn at the screen's real pixel density
+  function drawGrain() {
+    const cv = document.getElementById("grain"), dark = document.body.classList.contains("dark"), dpr = devicePixelRatio || 1;
+    // one grain ≈ one CSS pixel on dense screens (so it survives on a phone), a touch finer on ordinary ones; the browser's smoothing softens it like film
+    const s = dpr >= 2 ? dpr / 1.35 : 1, W = Math.ceil(innerWidth * dpr / s), H = Math.ceil(innerHeight * dpr / s);
+    cv.width = W; cv.height = H; const x = cv.getContext("2d"), im = x.createImageData(W, H), d = im.data;
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const amp = dark ? 25 : 9;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = (rnd() + rnd() + rnd() + rnd()) / 4 - .5;   // near-gaussian
+      if (dark) { d[i] = 255; d[i + 1] = 248; d[i + 2] = 236; d[i + 3] = Math.max(0, g) * 2 * amp * 2; }
+      else { d[i] = 40; d[i + 1] = 32; d[i + 2] = 24; d[i + 3] = Math.max(0, -g) * 2 * amp * 2; } }
+    x.putImageData(im, 0, 0);
+    // a small tile of the same grain for the full-screen views
+    const T = 256, tc = document.createElement("canvas"); tc.width = tc.height = T; const tx = tc.getContext("2d"), ti = tx.createImageData(T, T);
+    for (let i = 0; i < ti.data.length; i += 4) ti.data.set(d.subarray(i, i + 4), i);
+    tx.putImageData(ti, 0, 0);
+    document.body.style.setProperty("--grain", `url(${tc.toDataURL()})`); document.body.style.setProperty("--grainSz", `${T * s / dpr}px`);
+  }
+  drawGrain();
+
+  // ------------------------------------------------------------------ layout (re-runs on every resize)
+  const nameEl = document.getElementById("name"), pr = document.getElementById("printer"), cv = document.getElementById("paper");
+  let chars = [], printerState = "ready", geo = null;
+  const inkCtx = (fs) => { const c = (inkCtx.c ||= document.createElement("canvas").getContext("2d")); c.font = `${fs}px Array`;
+    const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
+  const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
+  function layout() {
+    const W = innerWidth, H = innerHeight, narrow = W < 760, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
+    const say = document.getElementById("bar"); say.style.left = P + "px"; say.style.top = P + "px";
+    document.body.style.setProperty("--P", P + "px"); let region = null;
+    nameEl.innerHTML = narrow ? "Alex Schenk" : "Alex<br>Schenk";
+    chars = splitChars(nameEl);
+    nameEl.style.fontSize = "100px"; nameEl.style.transform = "none";
+    const w100 = nameEl.offsetWidth, h100 = nameEl.offsetHeight;
+    let slotX, pw, side;
+    if (narrow) {   // sideways, reading up from the bottom-left corner; the receipt keeps to its own column
+      side = 22; const gap = 12;
+      const fs = Math.min(100 * (H - 2 * P - 44) / w100, W * .15, 80);
+      // where the letters' ink starts inside the rotated line box, so their tops line up with "say hi"
+      const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, thick = m.aA;
+      const x0 = P - inkTop, inkR = P + thick;
+      pw = Math.max(200, Math.min(380, W - P - inkR - gap - side * 2));
+      nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
+      slotX = W - P - side - pw / 2 + 3;   // printer body's right edge (inset 3px in its drawing) sits on the same margin as the name's left
+    } else {        // giant and stacked in the bottom-left; the receipt sits to its right and only nips the k
+      side = 33; const A = W - 2 * P, cw100 = w100 / 6, OV = .14, lb100 = inkLeft(100);
+      pw = Math.max(260, Math.min(360, W * .24));
+      // size and centre on the letters' ink (not their side bearings) so the margins left and right always match
+      let f = Math.min((A - pw - side) * 100 / (w100 - lb100 - OV * cw100), (H - 2 * P) * .64 * 100 / h100);
+      const nameW = w100 * f / 100, lb = lb100 * f / 100, overlap = OV * cw100 * f / 100, groupW = nameW - lb - overlap + pw + side - 3, x0 = P + (A - groupW) / 2 - lb;
+      nameEl.style.fontSize = f + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P - nameEl.offsetHeight}px)`;
+      slotX = x0 + nameW - overlap + pw / 2;
+      // the open space between the top bar and the name: say hi and extras open here
+      const m = inkCtx(f), lineTop = H - P - nameEl.offsetHeight, capTop = lineTop + (f * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA;
+      const r = { l: x0 + lb, t: P + say.offsetHeight + Math.max(26, P * .7), r: slotX - pw / 2 - side - 28, b: capTop - Math.max(22, P * .6) };
+      if (r.r - r.l >= 320 && r.b - r.t >= 200) region = r;
+    }
+    // if the printer would crowd "say hi", it drops just below it
+    const top = slotX - pw / 2 - side < P + say.offsetWidth + 14 ? P + say.offsetHeight + 16 : P;
+    document.getElementById("roughD").setAttribute("scale", Math.max(.45, Math.min(1.6, parseFloat(nameEl.style.fontSize) * .008)).toFixed(2));
+    geo = { pw, side, slotX, top, P, region };
+    placePanes();
+    drawPrinter();
+    return { slotX, slotY: top + 88, pw };
+  }
+  function drawPrinter() {
+    const { pw, side, slotX } = geo; pr.innerHTML = printerSVG(pw, side, printerState);
+    pr.style.left = (slotX - (pw + side * 2) / 2) + "px"; pr.style.top = geo.top + "px";
+    document.getElementById("btn").onclick = () => printNext("button");
+  }
+
+  // ------------------------------------------------------------------ the name: flickers in; a click flickers it again
+  const FLICK2 = [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .12, offset: .35 }, { opacity: 1, offset: .5 }, { opacity: .4, offset: .62 }, { opacity: 1, offset: .7 }, { opacity: 1 }].map((k) => ({ ...k, easing: "steps(1, end)" }));
+  let flickRun = 0;
+  const flicker = (spread = 1000) => { nameEl.style.opacity = 1; const dur = 700, run = ++flickRun;
+    const pend = chars.map((c, k) => ({ k, a: c.animate(FLICK2, { duration: dur, delay: 150 + Math.random() * spread, fill: "backwards" }), next: 0 }));
+    // each letter rings a soft note each time it actually blinks on (offsets .2, .5, .7); the last blink rings fullest
+    const ON = [[.2, .4], [.5, .3], [.7, 1]];
+    (function watch() { if (run !== flickRun) return; let left = 0;
+      pend.forEach((p) => { if (p.next >= ON.length) return; const t = p.a.currentTime, d = p.a.effect.getTiming().delay;
+        while (p.next < ON.length && t != null && t >= d + dur * ON[p.next][0]) { Sound.flick(p.k, ON[p.next][1]); p.next++; }
+        if (p.next < ON.length) left++; });
+      if (left) requestAnimationFrame(watch); })(); };
+  nameEl.addEventListener("click", (e) => { if (!sim || !sim.hitAt(e.clientX, e.clientY)) flicker(450); });
+
+  // ------------------------------------------------------------------ sound: everything is synthesised, nothing to download
+  const Sound = (() => {
+    // real recordings, trimmed tight and faded so nothing trails; the flicker notes are synthesised
+    const FILES = ["print-loop", "feed-loop", "rustle-loop", "tear-1", "tear-2", "tear-3", "crinkle-1", "crinkle-2", "crinkle-3", "beep"];
+    let ctx = null, out, on = false, buf = {}, pr = null, prStop = 0, rust = null, blank = false;
+    function init() {
+      if (ctx) return; ctx = new (window.AudioContext || window.webkitAudioContext)();
+      out = ctx.createGain(); out.gain.value = .9; out.connect(ctx.destination);
+      FILES.forEach((n) => fetch(`assets/sfx/${n}.wav`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { buf[n] = b; if (n === "rustle-loop") startRustle(); }));
+    }
+    function startRustle() { const s = ctx.createBufferSource(); s.buffer = buf["rustle-loop"]; s.loop = true; const g = ctx.createGain(); g.gain.value = 0;
+      s.connect(g); g.connect(out); s.start(); rust = { g, v: 0, cur: 0 }; }
+    function play(name, gain = 1, rate = 1) { const b = buf[name]; if (!b) return; const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+      const g = ctx.createGain(); g.gain.value = gain; s.connect(g); g.connect(out); s.start(); }
+    const pick = (base) => base + "-" + (1 + Math.floor(Math.random() * 3));
+    function tone(t, f, type, len, gain) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); g.gain.setValueAtTime(0, t + len);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .01); }
+    const NOTES = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24].map((n) => 392 * Math.pow(2, n / 12));   // G minor pentatonic
+    const ready = () => on && ctx && ctx.state === "running";
+    function stopPrint(fast) { if (!pr) return; const t = ctx.currentTime, d = fast ? .03 : .07;
+      pr.g.gain.cancelScheduledValues(t); pr.g.gain.setValueAtTime(pr.g.gain.value, t); pr.g.gain.linearRampToValueAtTime(0, t + d); pr.s.stop(t + d + .01); pr = null; }
+    return {
+      get on() { return on; },
+      set(v) { on = v; if (v) { init(); ctx.resume(); } else if (ctx) { stopPrint(true); if (rust) { rust.g.gain.cancelScheduledValues(ctx.currentTime); rust.g.gain.setValueAtTime(0, ctx.currentTime); rust.cur = 0; } } },
+      wake() { if (on && ctx && ctx.state !== "running") ctx.resume(); },
+      flick(k, s) { if (!ready()) return; const t = ctx.currentTime + .005, f = NOTES[k % NOTES.length];
+        tone(t, f, "triangle", .1 + .3 * s, .05 * s + .015); tone(t, f * 2, "sine", .06 + .12 * s, .016 * s); },
+      // the print loop runs while paper is feeding and fades out the moment it stops
+      set blank(v) { blank = v; },
+      // with ink: the print head chattering; out of ink: just the motor pushing paper out
+      feed() { const name = blank ? "feed-loop" : "print-loop"; if (!ready() || !buf[name]) return; const t = ctx.currentTime;
+        if (pr && pr.name !== name) stopPrint(true);
+        if (!pr) { const s = ctx.createBufferSource(); s.buffer = buf[name]; s.loop = true; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(blank ? .24 : .21, t + .03);
+          s.connect(g); g.connect(out); s.start(t, Math.random() * buf[name].duration); pr = { s, g, name }; }
+        clearTimeout(prStop); prStop = setTimeout(() => stopPrint(false), 120); },
+      pull(v) { if (rust) rust.v = Math.max(rust.v, 10 + v); },
+      tear() { if (ready()) play(pick("tear"), .28, .94 + Math.random() * .12); },
+      crinkle() { if (ready()) play(pick("crinkle"), .25, .92 + Math.random() * .16); },
+      rustle(v) { if (!ready() || !rust) return; rust.v += (v - rust.v) * .25;
+        const target = rust.v < 2 ? 0 : Math.min(.22, (rust.v - 2) / 24 * .22), t = ctx.currentTime;
+        if (target === rust.cur || (target > 0 && Math.abs(target - rust.cur) < .004)) return; rust.cur = target;
+        rust.g.gain.cancelScheduledValues(t); rust.g.gain.setValueAtTime(rust.g.gain.value, t); rust.g.gain.linearRampToValueAtTime(target, t + .08); },
+      beep() { if (ready()) play("beep", .32); },
+    };
+  })();
+  const sfx = (t, v) => Sound[t] && Sound[t](v);
+  addEventListener("pointerdown", () => Sound.wake(), true);
+
+  const themeTog = document.getElementById("themeTog"), soundTog = document.getElementById("soundTog");
+  function setTheme(dark) { document.body.classList.toggle("dark", dark); themeTog.setAttribute("aria-pressed", dark); localStorage.setItem("alex-theme", dark ? "dark" : "light"); drawGrain(); }
+  function setSound(v) { Sound.set(v); soundTog.setAttribute("aria-pressed", v); localStorage.setItem("alex-sound", v ? "on" : "off"); }
+  themeTog.onclick = () => setTheme(!document.body.classList.contains("dark"));
+  soundTog.onclick = () => { const v = !Sound.on; setSound(v); if (v) flicker(450); };
+  setTheme(localStorage.getItem("alex-theme") === "dark");
+  setSound(false);   // browsers only allow sound after a click, so it always starts off
+
+  // ------------------------------------------------------------------ printing sequence: receipt → customer copy → receipt … → out of ink
+  let sim, seq = 0, last = null, out = false;
+  function printNext(why) {
+    if (!sim || sim.state().printing) return;
+    if (out) { Sound.blank = true; sim.print([{ t: "gap", h: 70 }], { inkFrom: 0 }); return; }
+    let blocks, opts = {};
+    if (sim.ink() < .26) { blocks = OUT; opts.inkFrom = .34; out = true; printerState = "out"; drawPrinter(); sim.setInk(0); }
+    else blocks = seq % 2 === 0 ? ABOUT : MAIN;
+    seq++;
+    const i0 = sim.print(blocks, opts) || (reboot(blocks, opts.inkFrom ?? sim.ink()), opts.inkFrom ?? sim.ink());
+    last = { blocks, i0 };
+  }
+  function reboot(blocks, ink, instant) { sim.start(layout()); sim.print(blocks, { inkFrom: ink, instant }); }
+
+  // ------------------------------------------------------------------ panels: say hi + extras
+  const msgOv = document.getElementById("msgOv"), exOv = document.getElementById("exOv"), panes = [msgOv, exOv];
+  function placePanes() {
+    const r = geo && geo.region;
+    panes.forEach((p) => {
+      p.classList.toggle("full", !r); p.classList.toggle("region", !!r);
+      if (r) { Object.assign(p.style, { left: r.l + "px", top: r.t + "px", width: r.r - r.l + "px", height: r.b - r.t + "px" });
+        p.style.setProperty("--hs", Math.round(Math.max(30, Math.min(64, (r.b - r.t) * .2))) + "px"); }
+      else { ["left", "top", "width", "height", "--hs"].forEach((k) => p.style.removeProperty(k)); }
+    });
+  }
+  const close = (p) => p.classList.remove("on");
+  const open = (o) => { panes.forEach((p) => p !== o && close(p)); o.classList.add("on"); o.scrollTop = 0;
+    if (o === msgOv) setTimeout(() => document.getElementById("msgText").focus({ preventScroll: true }), 200); };
+  document.querySelectorAll("[data-close]").forEach((x) => x.onclick = () => close(x.closest(".pane")));
+  // the receipt doesn't react to what happens inside a panel or a case study
+  [...panes, document.getElementById("case")].forEach((el) => ["pointerdown", "pointermove", "pointerup", "wheel", "dblclick"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true })));
+  addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (caseEl.classList.contains("on")) closeCase(); else panes.forEach(close); });
+  document.getElementById("sayhi").onclick = () => msgOv.classList.contains("on") ? close(msgOv) : open(msgOv);
+  const body = () => encodeURIComponent(document.getElementById("msgText").value);
+  document.getElementById("sendText").onclick = () => location.href = `sms:${PHONE}?&body=${body()}`;
+  document.getElementById("sendEmail").onclick = () => location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Hi Alex")}&body=${body()}`;
+
+  // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
+  const CASES = [
+    { name: "Divorce isn't D.I.Y.", kind: "Law firm campaign", year: "2026", kernel: "The cheap option cost more.",
+      stats: [["+24%", "divorce retentions over the run"], ["3", "months on social, Jun–Aug 2026"], ["6", "still graphics"]],
+      secs: [
+        { h: "The problem", p: ["New divorce retentions were falling. More people were deciding to handle their divorce themselves instead of hiring an attorney."] },
+        { h: "The obvious answer", p: ["Cut prices. Compete with free."] },
+        { h: "What I noticed", p: ["Modification and enforcement cases were steady, even rising. People were coming back to fix the divorces they'd done themselves, and it was costing them more time, money and stress than doing it right the first time."], media: [["photo", "16/9", "research / intake notes", true]] },
+        { h: "The idea", pull: "Divorce isn't D.I.Y.", p: ["Everyone has seen a home project go sideways. A failed D.I.Y. job makes the point in half a second: the shortcut costs more."], media: [["graphic", "4/5", "graphic 01"], ["graphic", "4/5", "graphic 02"], ["graphic", "4/5", "graphic 03"]] },
+        { h: "The work", p: ["Six still graphics for social. Some led with the D.I.Y. line. One paired a bad home haircut with “You can do your own divorce. You can also cut your own hair. We don't recommend either.” Another: “ChatGPT isn't a divorce lawyer.”"], media: [["graphic", "4/5", "graphic 04"], ["graphic", "4/5", "graphic 05"], ["graphic", "4/5", "graphic 06"]] },
+        { h: "My part", p: ["Interviews with the sales and intake teams. Social listening in divorce communities. Pitched the idea to the team. Designed the graphics."] },
+        { h: "What happened", p: ["Divorce retentions rose about 24% over the three months it ran, and they've stayed above the dip that started it."], media: [["chart", "16/9", "retentions, before / during / after", true]] },
+      ] },
+    { name: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
+      stats: [["1", "brief, ready for a creative team"], ["spec", "unsolicited, self-initiated"]],
+      secs: [
+        { h: "The problem", p: ["AI answers are built on Wikipedia, and they're replacing visits to it. It's used more than ever and visited less. Fewer visits means fewer donors and fewer editors."] },
+        { h: "The obvious answer", p: ["Fight the chatbots head on. Win back the spot as the place to go for answers."] },
+        { h: "What I noticed", p: ["I made an account and went past the surface: talk pages, edit histories, polite arguments about commas. The answer is the least interesting part of Wikipedia. My first edit was removing a comma."], media: [["photo", "16/9", "screenshot: my first edit", true]] },
+        { h: "The insight", pull: "An answer is only the beginning." },
+        { h: "The brief", brief: [["Business problem", "AI-generated answers are diverting Wikipedia's traffic, threatening the pipeline of donors and contributors that sustains it."], ["Objective", "Make visiting Wikipedia an intentional choice."], ["Audience", "Curious people who have over-optimized their lives."], ["Human problem", "Summarized answers satisfy immediate curiosity but leave little room for discovery."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Show people what they stand to discover beyond the answer on Wikipedia."]] },
+        { h: "Where creative could take it", dirs: [["Things you'd never think to ask", "“I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post."]] },
+        { h: "Research", p: ["It started with an NPR segment on Wikipedia quietly becoming the backbone of AI. Then a lot of reading, and a lot of time inside the site itself."], media: [["photo", "4/3", "reading notes"], ["photo", "4/3", "talk page excerpt"]] },
+      ] },
+    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "The best ideas come from opposing forces colliding.",
+      stats: [["400K+", "streams"], ["500K", "views on one TikTok"], ["6", "years, and still going"]],
+      secs: [
+        { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. We put two tangled creative visions on the table and kept what came out."], media: [["photo", "16/9", "early show", true]] },
+        { h: "My part", p: ["Named the band. Designed the logos, album art, merch and flyers. Ran social. Booked the shows."], media: [["graphic", "1/1", "logo"], ["graphic", "1/1", "album art"], ["photo", "1/1", "shirt"]] },
+        { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["Lineups changed and the sound moved with them, sometimes punky, sometimes folky, sometimes electronic. What we were saying always came first."] },
+        { h: "How it grew", p: ["Real studios, tighter arrangements, shows with touring bands, and a scene in Richmond somewhere between hardcore, folk and rock."], media: [["video", "16/9", "video", true]] },
+        { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
+      ] },
+  ];
+  const caseEl = document.getElementById("case"), caseBody = document.getElementById("caseBody"), caseNext = document.getElementById("caseNext");
+  let caseI = -1;
+  const media = (m) => m ? `<div class="media">${m.map(([k, r, label, span]) => `<div class="ph${span ? " span" : ""}" style="aspect-ratio:${r}">${k} · ${label}</div>`).join("")}</div>` : "";
+  function renderCase(i) {
+    const C = CASES[i];
+    caseBody.innerHTML = `<div class="kick">${C.kind} · ${C.year}</div><h1>${C.name}</h1><p class="kernel">${C.kernel}</p>
+      <div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>
+      ${C.secs.map((S) => `<section class="sec"><h3>${S.h}</h3><div>
+        ${S.pull ? `<p class="pull">${S.pull}</p>` : ""}${(S.p || []).map((t) => `<p>${t}</p>`).join("")}
+        ${S.brief ? `<dl class="brief">${S.brief.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>` : ""}
+        ${S.dirs ? `<ul class="dirs">${S.dirs.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : ""}
+        ${media(S.media)}</div></section>`).join("")}`;
+    caseNext.textContent = i === CASES.length - 1 ? "about →" : "next idea →";
+    caseEl.scrollTop = 0; caseEl.setAttribute("aria-label", C.name);
+    splitChars(caseBody.querySelector("h1")).forEach((c) => c.animate(FLICK2, { duration: 700, delay: 120 + Math.random() * 500, fill: "backwards" }));
+  }
+  function openCase(i) { caseI = i; panes.forEach(close); renderCase(i); caseEl.classList.add("on"); caseEl.focus({ preventScroll: true }); }
+  function closeCase() { caseEl.classList.remove("on"); caseI = -1; }
+  document.getElementById("caseBack").onclick = closeCase;
+  caseNext.onclick = () => { if (caseI < CASES.length - 1) renderCase(++caseI); else { closeCase(); setTimeout(printAbout, 450); } };
+  // "about" from the last idea: back home, and the machine prints the customer copy
+  function printAbout() { if (!sim) return; if (sim.state().printing) return setTimeout(printAbout, 200); if (!out) seq = seq % 2 ? seq + 1 : seq; printNext("about"); }
+
+  // ------------------------------------------------------------------ go
+  const photo = new Image(); photo.src = "assets/img/alex-3.png";
+  Promise.all([document.fonts.load('100px Array'), document.fonts.load('16px "Geist Mono"'), photo.decode()]).then(() => {
+    sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 3600, sfx,
+      onItem: (id) => {
+        if (id[0] === "p") openCase(+id[1]);
+        else if (id === "scan") { Sound.beep(); setTimeout(() => open(exOv), 350); }
+        else if (id === "say") open(msgOv);
+        else if (LINKS[id.slice(2)]) window.open(LINKS[id.slice(2)], "_blank", "noopener");
+      },
+      onTear: () => setTimeout(() => printNext("tear"), 700) });
+    const L = layout(); flicker(1000);
+    setTimeout(() => { const h = document.querySelector(".hand"); h.classList.add("wave"); h.addEventListener("animationend", () => h.classList.remove("wave"), { once: true }); }, 2600);
+    sim.start(L);
+    setTimeout(() => { last = { blocks: MAIN, i0: sim.print(MAIN) }; }, 1450);   // just before the flicker finishes
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawGrain(); nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true); else sim.start(layout()); }, 120); });
+  });
+  window.__printNext = printNext;
+</script>
+</body></html>
