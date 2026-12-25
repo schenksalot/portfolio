@@ -20,7 +20,7 @@
 
   // lay out blocks top→bottom; returns { h, draw(ictx, top) , items:[{y0,y1,id,kind}] }
   function layoutBlocks(blocks, pw, S, measure) {
-    const fs = Math.max(10, Math.min(14, pw / 360 * 13)), lh = fs * 1.55, pad = Math.max(14, pw * .07), inner = pw - pad * 2;
+    const fs = Math.max(10, Math.min(15.5, pw / 360 * 13)), lh = fs * 1.55, pad = Math.max(14, pw * .07), inner = pw - pad * 2;
     measure.font = `500 ${fs}px "Geist Mono"`; const adv = measure.measureText("M").width, perLine = Math.floor(inner / adv);
     const wrap = (s, n) => { const out = []; let line = ""; s.split(" ").forEach((w) => { if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line); return out; };
     let y = pad * .9; const ops = [], items = [];
@@ -133,6 +133,10 @@
     float edge=smoothstep(0.,1.2,x)*smoothstep(0.,1.2,uPW-x);
     col*= .8+.26*d; col*=mix(1., .62, pow(abs(N.y), 1.6)); col*=mix(.9,1.,edge);
     gl_FragColor=vec4(col,1.); }`;
+
+  // how long a receipt prints at a given width (the page uses it to make the receipt as big as still fits)
+  let mctx = null;
+  window.PaperMeasure = (blocks, pw) => { mctx = mctx || document.createElement("canvas").getContext("2d"); return layoutBlocks(blocks, pw, 1, mctx).h; };
 
   window.PaperSim = function (o) {
     const cv = o.canvas, gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });

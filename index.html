@@ -204,7 +204,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20261225b"></script>
+<script src="js/paper.js?v=20261226"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf" };
@@ -387,6 +387,13 @@
       const nameW = w100 * f / 100, lb = lb100 * f / 100, overlap = OV * cw100 * f / 100, groupW = nameW - lb - overlap + pw + side - 3, x0 = P + (A - groupW) / 2 - lb;
       nameEl.style.fontSize = f + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P - nameEl.offsetHeight}px)`;
       slotX = x0 + nameW - overlap + pw / 2;
+      // then grow the receipt toward the name (it may cover the k) as long as the first receipt still fits on screen
+      const right = slotX + pw / 2, room = H - (P + 88) - P * .6;
+      if (window.PaperMeasure) { let lo = pw, hi = Math.max(pw, Math.min(420, W * .46));
+        if (PaperMeasure(MAIN, hi) <= room) lo = hi; else for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (PaperMeasure(MAIN, m) <= room) lo = m; else hi = m; }
+        const barR = P + say.getBoundingClientRect().width + 14;   // and never so wide the printer crowds "say hi"
+        lo = Math.max(pw, Math.min(lo, right - side - barR));
+        pw = Math.round(lo); slotX = right - pw / 2; }
       // the open space between the top bar and the name: say hi and extras open here
       const m = inkCtx(f), lineTop = H - P - nameEl.offsetHeight, capTop = lineTop + (f * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA;
       const r = { l: x0 + lb, t: P + say.offsetHeight + Math.max(26, P * .7), r: slotX - pw / 2 - side - 28, b: capTop - Math.max(22, P * .6) };
