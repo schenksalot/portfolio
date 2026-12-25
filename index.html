@@ -29,8 +29,8 @@
 </style>
 <style>
   :root { --green: #4f9d3a; --gtext: #3e8431; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); }
-  body.dark { --green: #5fb847; --gtext: #5fb847; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
-  /* --green is the display colour; --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
+  body.dark { --green: #5aa8f2; --gtext: #5aa8f2; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
+  /* --green is the accent (blue in dark mode);  --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
   .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: pinch-zoom;   /* one finger is the paper's; two fingers zoom */ user-select: none; -webkit-user-select: none; }
@@ -207,14 +207,15 @@
 </script>
 <script src="js/paper.js"></script>
 <script>
-  const GREEN = "#4f9d3a";
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf" };
   const today = () => new Date().toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
   const toast = (s) => { const t = document.getElementById("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1700); };
 
   // ------------------------------------------------------------------ what the machine prints
+  // every receipt starts with a printed cut line: it lands right under the tear blade, the universal "cut here"
   const MAIN = [
+    { t: "cut" },
     { t: "c", s: `*** ${today()} ***` },
     { t: "big", s: "ALEX SCHENK" },
     { t: "c", s: "sees problems sideways" },
@@ -231,6 +232,7 @@
     { t: "c", s: "no returns. keep the receipt." },
   ];
   const ABOUT = [
+    { t: "cut" },
     { t: "c", s: "*** customer copy ***" },
     { t: "big", s: "ABOUT ALEX" },
     { t: "photo", crop: [.2, .02, .6, .8], ratio: (.8 * 596) / (.6 * 800), scale: .68, gamma: .6 },
@@ -245,6 +247,7 @@
     { t: "c", s: "thank you. come again." },
   ];
   const OUT = [
+    { t: "cut" },
     { t: "c", s: "*** printer notice ***" },
     { t: "big", s: "OUT OF INK" },
     { t: "c", s: "refill it by refreshing the page." },
@@ -255,8 +258,10 @@
   // ------------------------------------------------------------------ the dispenser
   function printerSVG(pw, side, state) {
     const W = Math.round(pw + side * 2), H = 100, sl = side;
-    const teeth = Array.from({ length: Math.ceil((pw + 20) / 5) }, (_, k) => `L${Math.min(sl + pw + 10, sl + pw + 10 - k * 5 - 2.5)} 91.6 L${Math.max(sl - 10, sl + pw + 10 - (k + 1) * 5)} 88.4`).join(" ");
-    const ledCol = state === "out" ? "#c8462f" : GREEN, bx = W - 34;
+    // tear blade: a whole number of identical teeth, so every spike is the same width and points straight down
+    const tL = sl - 13, tR = sl + pw + 13, nT = Math.round((tR - tL) / 5.6), pitch = (tR - tL) / nT,
+      teeth = Array.from({ length: nT }, (_, k) => { const xr = tR - k * pitch; return `L${(xr - pitch / 2).toFixed(2)} 92.4 L${(xr - pitch).toFixed(2)} 88.2`; }).join(" "), blade = `M${tL} 81.6 H${tR} V88.2 ${teeth} Z`;
+    const ledCol = state === "out" ? "#c8462f" : "var(--green)", bx = W - 38;
     const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="4.6" fill="#050506"/><circle cx="${x}" cy="${y}" r="4.6" fill="none" stroke="rgba(255,255,255,.1)" stroke-width=".6"/>
         <circle cx="${x}" cy="${y}" r="3.7" fill="url(#gsc)"/><circle cx="${x}" cy="${y}" r="3.7" fill="url(#gsh)"/>
         <path d="M${x - 2.1} ${y} H${x + 2.1} M${x} ${y - 2.1} V${y + 2.1}" stroke="#2a2c2f" stroke-width="1.05" stroke-linecap="round"/>
@@ -281,6 +286,8 @@
           <feSpecularLighting in="h" surfaceScale="6" specularConstant="1.5" specularExponent="20" lighting-color="#fff" result="s"><feDistantLight azimuth="255" elevation="34"/></feSpecularLighting>
           <feComposite in="s" in2="SourceAlpha" operator="in"/></filter>
         <clipPath id="cb"><rect x="3" y="1" width="${W - 6}" height="86" rx="15"/></clipPath>
+        <clipPath id="cblade"><path d="${blade}"/></clipPath>
+        <linearGradient id="gglint" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <linearGradient id="gsoft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
         <linearGradient id="gbounce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
         <linearGradient id="grim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".85" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
@@ -312,8 +319,8 @@
       <path d="M4 58.3 H${W - 4}" stroke="rgba(255,255,255,.26)" stroke-width=".6"/>
       <path d="M${W * .12} 59.6 H${W * .5}" stroke="#fff" stroke-opacity=".1" stroke-width="2.2" stroke-linecap="round" filter="url(#fs1)"/>
       ${screw(16, 70)}${screw(W - 16, 70)}
-      <circle cx="${bx - 31}" cy="27" r="3.4" fill="#050506"/><circle cx="${bx - 31}" cy="27" r="2.4" fill="${ledCol}" class="${state === "ready" ? "blink" : ""}"/><circle cx="${bx - 31.7}" cy="26.3" r=".7" fill="#fff" opacity=".6"/>
-      <g id="btn">
+      <circle cx="${bx - 36}" cy="27" r="3.4" fill="#050506"/><circle cx="${bx - 36}" cy="27" r="2.4" style="fill:${ledCol}" class="${state === "ready" ? "blink" : ""}"/><circle cx="${bx - 36.7}" cy="26.3" r=".7" fill="#fff" opacity=".6"/>
+      <g id="btn" transform="translate(${bx} 27.5) scale(1.25) translate(${-bx} -27.5)">
         <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="#040405"/>
         <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="none" stroke="rgba(255,255,255,.12)" stroke-width=".8"/>
         <rect class="capShadow" x="${bx - 18}" y="20.5" width="36" height="16" rx="4.5" fill="#000" opacity=".6"/>
@@ -326,14 +333,17 @@
         <rect x="${bx - 24}" y="12" width="48" height="30" fill="transparent"/>
       </g>
       <!-- the mouth: a dark groove the paper comes out of, with a steel tear bar seated in it -->
-      <rect x="${sl - 12}" y="78.5" width="${pw + 24}" height="8.5" rx="2" fill="#020203"/>
-      <rect x="${sl - 12}" y="78.5" width="${pw + 24}" height="1.2" fill="rgba(255,255,255,.08)"/>
-      <rect x="${sl - 10}" y="81.5" width="${pw + 20}" height="6.5" fill="#000" opacity=".7" filter="url(#fs1)"/>
-      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="url(#gm)"/>
-      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="url(#gbr)"/>
-      <path d="M${sl - 10} 82.4 H${sl + pw + 10}" stroke="rgba(255,255,255,.8)" stroke-width=".5"/>
-      <path d="M${sl - 10} 82 H${sl + pw + 10} V88.4 ${teeth} Z" fill="none" stroke="#2b2e31" stroke-width=".45"/>
-      <rect x="${sl - 12}" y="80.6" width="${pw + 24}" height="1.6" fill="#08080a"/>
+      <rect x="${sl - 14}" y="78.5" width="${pw + 28}" height="8.5" rx="2" fill="#020203"/>
+      <rect x="${sl - 14}" y="78.5" width="${pw + 28}" height="1.2" fill="rgba(255,255,255,.08)"/>
+      <!-- the tear blade: polished steel teeth that hang just below the body and bite over the paper -->
+      <path d="${blade}" fill="#000" opacity=".32" filter="url(#fs1)" transform="translate(.6 2.2)"/>
+      <path d="${blade}" fill="url(#gm)"/>
+      <path d="${blade}" fill="url(#gbr)"/>
+      <path d="M${tL} 82 H${tR}" stroke="rgba(255,255,255,.9)" stroke-width=".55"/>
+      <path d="M${tL} 87.6 H${tR}" stroke="rgba(255,255,255,.35)" stroke-width=".4"/>
+      <path d="${blade}" fill="none" stroke="#25282b" stroke-width=".5" stroke-linejoin="round"/>
+      <g clip-path="url(#cblade)"><rect class="glint" x="-60" y="78" width="46" height="18" fill="url(#gglint)" opacity="0"/></g>
+      <rect x="${sl - 14}" y="80.6" width="${pw + 28}" height="1.4" fill="#08080a"/>
     </svg>`;
   }
 
@@ -390,6 +400,9 @@
     drawPrinter();
     return { slotX, slotY: top + 88, pw };
   }
+  // light runs along the tear blade, like a knife edge catching it
+  function glint() { if (RM.matches) return; const g = pr.querySelector(".glint"); if (!g || !geo) return;
+    g.animate([{ transform: "translateX(0)", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: `translateX(${geo.pw + 2 * geo.side + 120}px)`, opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.4,0,.3,1)" }); }
   function drawPrinter() {
     const { pw, side, slotX } = geo; pr.innerHTML = printerSVG(pw, side, printerState);
     pr.style.left = (slotX - (pw + side * 2) / 2) + "px"; pr.style.top = geo.top + "px";
@@ -488,7 +501,7 @@
   setSound(false);   // browsers only allow sound after a click, so it always starts off
 
   // ------------------------------------------------------------------ printing sequence: receipt → customer copy → receipt … → out of ink
-  let sim, seq = 0, last = null, out = false, hintsLeft = 2;
+  let sim, seq = 0, last = null, out = false, hintsLeft = 2, glinted = false;
   function printNext(why) {
     if (!sim || sim.state().printing) return;
     if (out) { Sound.blank = true; sim.print([{ t: "gap", h: 70 }], { inkFrom: 0 }); return; }
@@ -616,7 +629,7 @@
       },
       onTear: () => setTimeout(() => printNext("tear"), 700),
       // no hover on touch screens: after the first couple of receipts, the tappable lines pulse once to show they're live
-      onPrinted: () => { if (hintsLeft > 0 && matchMedia("(hover: none)").matches && !RM.matches) { hintsLeft--; setTimeout(() => sim && sim.hint(), 350); } } }); } catch (e) { console.warn(e); sim = null; }
+      onPrinted: () => { if (!glinted) { glinted = true; setTimeout(glint, 120); } if (hintsLeft > 0 && matchMedia("(hover: none)").matches && !RM.matches) { hintsLeft--; setTimeout(() => sim && sim.hint(), 350); } } }); } catch (e) { console.warn(e); sim = null; }
     if (!sim) return noPaper();
     document.getElementById("bar").addEventListener("click", (e) => { if (e.detail && sim.hitAt(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); } }, true);
     const L = layout(); flicker(1000);

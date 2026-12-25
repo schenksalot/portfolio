@@ -39,6 +39,7 @@
       }
       else if (b.t === "wrap") { wrap(b.s, Math.floor(perLine * 1.1)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs, size: fs * .92, light: true, nocaps: true }); y += fs * 1.45; }); y += fs * .4; }
       else if (b.t === "hr") { ops.push({ k: "hr", y: y + lh * .5 }); y += lh; }
+      else if (b.t === "cut") { ops.push({ k: "cut", y: y + lh * .3 }); y += lh * 1.1; }
       else if (b.t === "bar") { ops.push({ k: "bar", y, h: fs * 3.4 }); if (b.id) items.push({ y0: y - 4, y1: y + fs * 3.4 + 4, id: b.id, kind: b.kind || "scan" }); y += fs * 3.4 + fs * .6; }
       else if (b.t === "photo") { const w = inner * (b.scale || .78), h = w * (b.ratio || 1); ops.push({ k: "photo", y, h, w, gamma: b.gamma, crop: b.crop, sharpen: b.sharpen }); y += h + fs * .4; }
       else if (b.t === "link") { ops.push({ k: "text", s: b.s.toUpperCase(), x: pw / 2, y: y + fs, size: fs, align: "c", bold: true }); items.push({ y0: y0 - 2, y1: y + lh, id: b.id, kind: "item" }); y += lh; }
@@ -57,6 +58,11 @@
         let x = o.align === "c" ? o.x - adv * s.length / 2 : o.x; const dens = .86 + rnd() * .14;
         for (const ch of s) { g.globalAlpha = inkAt(o.y) * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold) g.fillText(ch, x + .45, o.y); x += adv; }
       } else if (o.k === "hr") { g.globalAlpha = .85 * inkAt(o.y); for (let x = L.pad; x < pw - L.pad; x += 7) g.fillRect(x, o.y, 4, 1.3); }
+      else if (o.k === "cut") {   // - - - - - - ✂   the universal "cut here", scissors at the right facing left
+        const a = .9 * inkAt(o.y), x0 = pw - L.pad, s = L.fs / 13; g.globalAlpha = a; g.lineWidth = 1.15 * s; g.lineCap = "round";
+        g.beginPath(); g.arc(x0 - 3 * s, o.y - 3.2 * s, 2.3 * s, 0, 7); g.moveTo(x0 - 3 * s + 2.3 * s, o.y + 3.2 * s); g.arc(x0 - 3 * s, o.y + 3.2 * s, 2.3 * s, 0, 7); g.stroke();
+        g.beginPath(); g.moveTo(x0 - 4.9 * s, o.y - 1.9 * s); g.lineTo(x0 - 14 * s, o.y + 1.6 * s); g.moveTo(x0 - 4.9 * s, o.y + 1.9 * s); g.lineTo(x0 - 14 * s, o.y - 1.6 * s); g.stroke();
+        for (let x = L.pad; x < x0 - 18 * s - 4; x += 7) g.fillRect(x, o.y - .6, 4, 1.2); }
       else if (o.k === "bar") { let x = L.pad; g.globalAlpha = .92 * inkAt(o.y); while (x < pw - L.pad - 4) { const w = 1 + Math.floor(rnd() * 3.2); g.fillRect(x, o.y, w, o.h); x += w + 1 + Math.floor(rnd() * 3); } }
       else if (o.k === "photo" && photo && photo.naturalWidth) {
         // the photo set in tiny type: each character's density stands in for a patch of the picture
@@ -115,9 +121,12 @@
     vec3 N=normalize(vN); bool front=N.z>=0.; vec3 col=t.rgb;
     if(!front){ col=mix(vec3(.955,.952,.94), t.rgb, .1); N=-N; }
     if(front && u>uHov.x && u<uHov.y) col=mix(col, vec3(.1)+(vec3(1.)-col)*.86, uHov.z);
-    if(uScan.w>.5){ float d=abs(u-uScan.z), ex=smoothstep(0.,14.,x)*smoothstep(0.,14.,uPW-x);
-      float core=exp(-d*d/.5), halo=exp(-d*d/26.)*.55, wide=exp(-d*d/420.)*.16; float a=(core+halo+wide)*ex*uScan.w;
-      col=col*(1.-.55*min(1.,a)*vec3(.1,1.,1.)) + vec3(1.,.08,.05)*a*.9 + vec3(1.,.75,.7)*core*ex*.35; }
+    if(uScan.w>.01){
+      // laser light on paper: one smooth falloff, brightest along the beam, fading softly into the sheet (no hard core line)
+      float d=abs(u-uScan.z), ex=smoothstep(0.,16.,x)*smoothstep(0.,16.,uPW-x);
+      float a=(pow(1.+d*d/16., -1.6)*.8 + exp(-d*d/600.)*.16)*ex*uScan.w;
+      col*=mix(vec3(1.), vec3(1.,.34,.3), a);           // red light tints the paper and the ink under it
+      col+=vec3(.26,.025,.015)*a*a*a + vec3(.05,.004,0.)*a; }                      // a touch of glow where it's most concentrated
     if(vC>.01){ vec2 q=vec2(x,u)*.06; float e=.6; vec2 g=vec2(ridge(q+vec2(e,0.))-ridge(q-vec2(e,0.)), ridge(q+vec2(0.,e))-ridge(q-vec2(0.,e)));
       N=normalize(N+vec3(g*1.3*vC,0.)); }
     vec3 L=normalize(vec3(-.35,-.55,.76)); float d=max(dot(N,L),0.);
@@ -240,33 +249,61 @@
     let pieceOf = new Uint8Array(1), order = new Map();
     // which piece of paper a row belongs to: 0 for the first torn-off piece … up to the strip still in the printer
     function pieces() { pieceOf = new Uint8Array(nRows); for (let r = 0; r < nRows; r++) { let n = 0; for (const t of tears) if (t >= 0 && t < r) n++; pieceOf[r] = n; } }
-    const TH = 1.6, GC = 26, HT = 8192, cHead = new Int32Array(HT); let cNext = new Int32Array(8000);
-    const hkey = (cx, cy) => (((cx * 73856093) ^ (cy * 19349663)) >>> 0) & (HT - 1);
-    function collide() {
-      cHead.fill(-1); const top = Math.min(nRows - 1, Math.floor((Lv - .5) / ROW));
+    // Besides every particle, the middle of every quad is tested too, so a sheet can't slip through the
+    // inside of another one between its corners.
+    const TH = 2, GC = 16, GZ = 24, HT = 32768, cHead = new Int32Array(HT), fHead = new Int32Array(HT); let cNext = new Int32Array(8000), fNext = new Int32Array(8000);
+    let QX = new Float32Array(8000), QY = new Float32Array(8000), QZ = new Float32Array(8000), QO = new Float32Array(8000), QR = new Int32Array(8000);
+    const hkey = (cx, cy, cz) => (((cx * 73856093) ^ (cy * 19349663) ^ (cz * 83492791)) >>> 0) & (HT - 1);
+        // collision passes are the expensive part; when paper is crumpled into a dense wad, run fewer of them
+    let cCost = 0;
+    function collide(optional) { if (optional && cCost > optional) return; const t0 = performance.now(); collideNow(); cCost = cCost * .8 + (performance.now() - t0) * .2; }
+    // if a fold has crossed itself and the collision keeps it pinned, let that spot slip through after a moment
+    // so the paper always falls open again (only once the paper is let go)
+    let cN = 0, snS = new Int32Array(1), snT = new Int32Array(1), ghost = new Int32Array(1);
+    function collideNow() {
+      cN++;
+      const top = Math.min(nRows - 1, Math.floor((Lv - .5) / ROW)), NP = N, NQ = nRows * (COLS - 1), NT = NP + NQ;
+      if (cNext.length < NT) { cNext = new Int32Array(NT); fNext = new Int32Array(NT); }
+      if (ghost.length < NT) { snS = new Int32Array(NT); snT = new Int32Array(NT); ghost = new Int32Array(NT); }
+      if (QX.length < NQ) { QX = new Float32Array(NQ); QY = new Float32Array(NQ); QZ = new Float32Array(NQ); QO = new Float32Array(NQ); QR = new Int32Array(NQ); }
+      cHead.fill(-1); fHead.fill(-1);
       for (let r = 0; r <= top; r++) { if (rowState[r] === 2) continue;
-        for (let c = 0; c < COLS; c++) { const p = r * COLS + c, i = p * 3; const k = hkey(Math.floor(P[i] / GC), Math.floor(P[i + 1] / GC)); cNext[p] = cHead[k]; cHead[k] = p; } }
+        for (let c = 0; c < COLS; c++) { const p = r * COLS + c, i = p * 3; const k = hkey(Math.floor(P[i] / GC), Math.floor(P[i + 1] / GC), Math.floor(P[i + 2] / GZ)); cNext[p] = cHead[k]; cHead[k] = p; if (rowState[r] === 1) { fNext[p] = fHead[k]; fHead[k] = p; } } }
+      // quad middles as extra test points
+      for (let r = 0; r < top; r++) { if (rowState[r] === 2 || rowState[r + 1] === 2) continue;
+        for (let c = 0; c < COLS - 1; c++) { const a = r * COLS + c, q = r * (COLS - 1) + c;
+          if (cOff[vk[a]] || cOff[vk[a + 1]]) { QR[q] = -1; continue; }
+          const A = a * 3, B = A + 3, D = A + COLS * 3, E = D + 3;
+          QX[q] = (P[A] + P[B] + P[D] + P[E]) / 4; QY[q] = (P[A + 1] + P[B + 1] + P[D + 1] + P[E + 1]) / 4; QZ[q] = (P[A + 2] + P[B + 2] + P[D + 2] + P[E + 2]) / 4; QO[q] = (Ov[A + 2] + Ov[B + 2] + Ov[D + 2] + Ov[E + 2]) / 4; QR[q] = r;
+          const k = hkey(Math.floor(QX[q] / GC), Math.floor(QY[q] / GC), Math.floor(QZ[q] / GZ)); cNext[NP + q] = cHead[k]; cHead[k] = NP + q; if (rowState[r] === 1 || rowState[r + 1] === 1) { fNext[NP + q] = fHead[k]; fHead[k] = NP + q; } } }
       for (let r = 0; r < top; r++) {
         const sa = rowState[r], sb = rowState[r + 1]; if (sa === 2 || sb === 2) continue;
         for (let c = 0; c < COLS - 1; c++) {
           const a = r * COLS + c, b = a + 1, d = a + COLS, e = d + 1;
           if (cOff[vk[a]] || cOff[vk[b]]) continue;   // torn here: not a real quad
           const A = a * 3, B = b * 3, D = d * 3, E = e * 3;
+          const z0 = Math.min(P[A + 2], P[B + 2], P[D + 2], P[E + 2]) - 16, z1 = Math.max(P[A + 2], P[B + 2], P[D + 2], P[E + 2]) + 16;
           const x0 = Math.min(P[A], P[B], P[D], P[E]), x1 = Math.max(P[A], P[B], P[D], P[E]), y0 = Math.min(P[A + 1], P[B + 1], P[D + 1], P[E + 1]), y1 = Math.max(P[A + 1], P[B + 1], P[D + 1], P[E + 1]);
-          for (let cx = Math.floor(x0 / GC); cx <= Math.floor(x1 / GC); cx++) for (let cy = Math.floor(y0 / GC); cy <= Math.floor(y1 / GC); cy++) {
-            for (let p = cHead[hkey(cx, cy)]; p >= 0; p = cNext[p]) {
-              const rp = (p / COLS) | 0; if (rp >= r - 2 && rp <= r + 3) continue;
-              const sp = rowState[rp]; if (sp === 0 && sa === 0 && sb === 0) continue;
-              const I = p * 3, px = P[I], py = P[I + 1];
-              if (px < x0 || px > x1 || py < y0 || py > y1) continue;
-              // which of the quad's two triangles is the particle over?
+          for (let cx = Math.floor(x0 / GC); cx <= Math.floor(x1 / GC); cx++) for (let cy = Math.floor(y0 / GC); cy <= Math.floor(y1 / GC); cy++) for (let cz = Math.floor(z0 / GZ); cz <= Math.floor(z1 / GZ); cz++) {
+            const kin = sa === 0 && sb === 0, H0 = kin ? fHead : cHead, NX = kin ? fNext : cNext;
+            for (let p = H0[hkey(cx, cy, cz)]; p >= 0; p = NX[p]) {
+              const isQ = p >= NP, q = p - NP;
+              let rp, sp, px, py, pz, poz;
+              if (isQ) { rp = QR[q]; if (rp < 0) continue; const s0 = rowState[rp], s1 = rowState[rp + 1]; sp = s0 === 1 || s1 === 1 ? 1 : 0; px = QX[q]; py = QY[q]; pz = QZ[q]; poz = QO[q]; }
+              else { rp = (p / COLS) | 0; sp = rowState[rp]; const I = p * 3; px = P[I]; py = P[I + 1]; pz = P[I + 2]; poz = Ov[I + 2]; }
+              if (rp >= r - 2 && rp <= r + (isQ ? 2 : 3)) continue;
+              if (ghost[p] > cN && pieceOf[rp] === pieceOf[r]) continue;
+              if (sp === 0 && sa === 0 && sb === 0) continue;
+              if (pz < z0 || pz > z1 || px < x0 || px > x1 || py < y0 || py > y1) continue;
+              // which of the quad's two triangles is the point over?
               for (let t = 0; t < 2; t++) {
                 const T1 = A, T2 = t ? E : B, T3 = t ? D : E;
                 const det = (P[T2 + 1] - P[T3 + 1]) * (P[T1] - P[T3]) + (P[T3] - P[T2]) * (P[T1 + 1] - P[T3 + 1]); if (Math.abs(det) < 1e-6) continue;
                 const l1 = ((P[T2 + 1] - P[T3 + 1]) * (px - P[T3]) + (P[T3] - P[T2]) * (py - P[T3 + 1])) / det, l2 = ((P[T3 + 1] - P[T1 + 1]) * (px - P[T3]) + (P[T1] - P[T3]) * (py - P[T3 + 1])) / det, l3 = 1 - l1 - l2;
                 if (l1 < 0 || l2 < 0 || l3 < 0) continue;
-                const zq = l1 * P[T1 + 2] + l2 * P[T2 + 2] + l3 * P[T3 + 2], dz = P[I + 2] - zq;
-                const dzo = Ov[I + 2] - (l1 * Ov[T1 + 2] + l2 * Ov[T2 + 2] + l3 * Ov[T3 + 2]);
+                const zq = l1 * P[T1 + 2] + l2 * P[T2 + 2] + l3 * P[T3 + 2], dz = pz - zq;
+                if (Math.abs(dz) > 16) break;   // far apart in depth: nothing to do
+                const dzo = poz - (l1 * Ov[T1 + 2] + l2 * Ov[T2 + 2] + l3 * Ov[T3 + 2]);
                 let side;
                 const pp = pieceOf[rp], pq = pieceOf[r];
                 if (pp !== pq) {
@@ -275,10 +312,16 @@
                   if (o === undefined) { const hp = hold ? pieceOf[(hold.i / COLS) | 0] : -1;
                     const sP = hp === pp ? 1 : hp === pq ? -1 : (Math.abs(dz) > .05 ? Math.sign(dz) : 1); o = pp < pq ? sP : -sP; order.set(key, o); }
                   side = pp < pq ? o : -o;
-                } else side = Math.abs(dzo) > .05 ? Math.sign(dzo) : (Math.abs(dz) > .05 ? Math.sign(dz) : (rp > r ? 1 : -1));
+                } else {
+                  // same sheet folding over itself: stay on the side it was on a moment ago
+                  side = Math.abs(dzo) > .05 ? Math.sign(dzo) : (Math.abs(dz) > .05 ? Math.sign(dz) : (rp > r ? 1 : -1));
+                }
                 let pen = TH - side * dz; if (pen <= 0) break; pen = Math.min(pen, 5);
+                if (pp === pq) { if (cN - snT[p] > 8) snS[p] = cN; snT[p] = cN; if (!hold && cN - snS[p] > 250) { ghost[p] = cN + 360; snS[p] = cN; break; } }
                 const fp = sp === 1, fq = (sa === 1 || sb === 1), wp = fp ? (fq ? .5 : 1) : 0, wq = fq ? (fp ? .5 : 1) : 0;
-                P[I + 2] += side * pen * wp;
+                if (wp) { const m = side * pen * wp;
+                  if (isQ) { const Q0 = (rp * COLS + (q % (COLS - 1))) * 3; if (rowState[rp] === 1) { P[Q0 + 2] += m; P[Q0 + 5] += m; } if (rowState[rp + 1] === 1) { P[Q0 + COLS * 3 + 2] += m; P[Q0 + COLS * 3 + 5] += m; } QZ[q] += m; }
+                  else P[p * 3 + 2] += m; }
                 if (wq) { const n2 = l1 * l1 + l2 * l2 + l3 * l3, k = side * pen * wq / n2;
                   if (rowState[(T1 / 3 / COLS) | 0] === 1) P[T1 + 2] -= k * l1; if (rowState[(T2 / 3 / COLS) | 0] === 1) P[T2 + 2] -= k * l2; if (rowState[(T3 / 3 / COLS) | 0] === 1) P[T3 + 2] -= k * l3; }
                 break;
@@ -289,10 +332,17 @@
       }
     }
 
+    let stick = 0;
     function step(dt) {
-      const g = 1500 * dt * dt, cs = pw / (COLS - 1);
+      const g = 1850 * dt * dt, cs = pw / (COLS - 1);
       // feed: the printer ratchets out in small bursts; visual feed eases toward it
-      let burst = 0; if (printing && Lj < Lt && Math.random() < .5) { burst = 1; const f = 7 + Math.random() * 14; Lj = Math.min(Lt, Lj + f); sfx("feed", f); }
+      // a cheap thermal printer: uneven ratchets, now and then a catch where the paper sticks, now and then a skip
+      let burst = 0;
+      if (printing && Lj < Lt) {
+        if (stick > 0) stick -= dt;
+        else if (Math.random() < dt * 1.3) stick = .07 + Math.random() * .2;
+        else if (Math.random() < .5) { burst = 1; const f = Math.random() < dt * 2.2 ? 16 + Math.random() * 14 : 5 + Math.random() * 11; Lj = Math.min(Lt, Lj + f); sfx("feed", f); }
+      }
       if (Lj >= Lt && printing) { printing = false; o.onPrinted && o.onPrinted(); }
       const Lp = Lv; Lv += (Lj - Lv) * .3;
       // scrolling slides the receipt up; the top bunches loosely under the slot
@@ -321,6 +371,7 @@
       // integrate free particles: gravity, damping, air resistance across the sheet, slight curl
       for (let r = 0; r < nRows; r++) {
         if (rowState[r] !== 1) continue;
+        const gr = r <= topTear ? g * 1.14 : g;   // torn pieces drop a little quicker than the hanging receipt sways
         for (let c = 0; c < COLS; c++) {
           const p = r * COLS + c, i = p * 3;
           let vx = (P[i] - Ov[i]) * .978, vy = (P[i + 1] - Ov[i + 1]) * .978, vz = (P[i + 2] - Ov[i + 2]) * .978;
@@ -328,7 +379,7 @@
           vx -= nx * vn * .16; vy -= ny * vn * .16; vz -= nz * vn * .16;
           Ov[i] = P[i]; Ov[i + 1] = P[i + 1]; Ov[i + 2] = P[i + 2];
           const off = (c - (COLS - 1) / 2) / ((COLS - 1) / 2);
-          P[i] += vx; P[i + 1] += vy + g; P[i + 2] += vz + off * off * 18 * dt * dt;
+          P[i] += vx; P[i + 1] += vy + gr; P[i + 2] += vz + off * off * 18 * dt * dt;
         }
       }
       if (hold) { const i = hold.i * 3; P[i] += (hold.x - P[i]) * .55; P[i + 1] += (hold.y - P[i + 1]) * .55; P[i + 2] += (hold.z - P[i + 2]) * .3; }
@@ -344,8 +395,9 @@
           P[b] -= dx * diff * wb; P[b + 1] -= dy * diff * wb; P[b + 2] -= dz * diff * wb;
         }
         if (hold) { const i = hold.i * 3; P[i] += (hold.x - P[i]) * .5; P[i + 1] += (hold.y - P[i + 1]) * .5; }
+        if (it === 3) collide(1.2);
       }
-      collide();
+      collide(2.5);
       // the wall
       for (let r = 0; r < nRows; r++) { if (rowState[r] !== 1) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; if (P[i + 2] < WALL + 2) { P[i + 2] = WALL + 2; Ov[i] += (P[i] - Ov[i]) * .2; Ov[i + 1] += (P[i + 1] - Ov[i + 1]) * .2; } } }
       // paper doesn't stretch: walk down each column from the printer and hold every row at its rest length
@@ -359,10 +411,12 @@
       if (hold) {
         const r = (hold.i / COLS) | 0, c = hold.i % COLS;
         if (r > topTear) {
-          const chain = Lv - r * ROW, dx = hold.x - (slotX - pw / 2 + c * cs), dy = hold.y - slotY, excess = Math.hypot(dx, dy) - chain;
+          const slack = Rv > .5 ? Math.max(0, Rv - bunchH(Rv)) : 0;
+          const chain = Lv - r * ROW - slack, dx = hold.x - (slotX - pw / 2 + c * cs), dy = hold.y - slotY, excess = Math.hypot(dx, dy) - chain;
           if (excess > 6) {
             const straight = dy > 0 && Math.abs(dx) < dy * .45;
-            if (straight && Lj < Lmax) { const f = Math.min(excess * .3, 16, Lmax - Lj); sfx("pull", f); Lj += f; Lv += f; Lt = Math.max(Lt, Lj); }
+            if (straight && Rt > 0) { Rt = Math.max(0, Rt - Math.min(excess * .4, 18)); sfx("pull", 4); }
+            else if (straight && Lj < Lmax) { const f = Math.min(excess * .3, 16, Lmax - Lj); sfx("pull", f); Lj += f; Lv += f; Lt = Math.max(Lt, Lj); }
             else if (excess > (straight ? 70 : 42)) tearAt(Math.floor((Lv - 1) / ROW));
           }
           for (let rr = Math.max(0, r - 2); rr <= r + 2 && excess > 0; rr++) for (let cc = 0; cc < COLS; cc++) Cr[rr * COLS + cc] = Math.min(.4, Cr[rr * COLS + cc] + .002);
@@ -447,11 +501,21 @@
       const h = hit(e.clientX, e.clientY), touch = e.pointerType === "touch"; if (!h && !touch) return;
       // a finger on the barcode shows the laser where it lands (there's no hover on touch screens)
       if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } else if (it) { clearTimeout(laserT); hoverItem = it; hint = null; } }
-      e.preventDefault(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab" };
+      e.preventDefault(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab",
+        bunch: !!h && rowState[r] === 0 && r > topTear && r * ROW < Lv && Rv >= .5 };
       document.body.style.cursor = "grabbing";
     });
     addEventListener("pointermove", (e) => {
       if (down) {
+        // the bunched pile: a sideways yank tears at the blade; up and down slides the pile like scrolling
+        if (down.bunch) { const dx = e.clientX - down.x, dy = e.clientY - down.y;
+          if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy) * .9) { down.bunch = false; down.moved = true; down.mode = "grab"; down.pinned = false;
+            const gi = down.h.i, gz = P[gi * 3 + 2]; tearAt(Math.floor((Lv - 1) / ROW));
+            // the freed pile carries the yank's momentum, and the grabbed point stays in the hand
+            const kx = Math.max(-14, Math.min(14, dx * .12));
+            for (let r = 0; r < nRows; r++) { if (r > topTear || rowState[r] === 2) continue; for (let c = 0; c < COLS; c++) Ov[(r * COLS + c) * 3] -= kx * .5; }
+            const [hx, hy] = unproj(e.clientX, e.clientY, gz); hold = { i: gi, x: hx, y: hy, z: Math.max(gz, 8) }; return; }
+          if (!down.touch && down.mode === "grab" && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) down.mode = "scroll"; }
         if (down.touch && !down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.mode = (down.pinned || Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x) * 1.3) ? "scroll" : "grab";
         if (down.touch && down.mode) { scanItem = null; hoverItem = null; }
         if (down.mode === "scroll") { down.moved = true; Rt = Math.max(0, Math.min(api.rmax, Rt - (e.clientY - down.ly))); down.ly = e.clientY; return; }
@@ -487,7 +551,7 @@
     function frame(t) { const dt = Math.min(1 / 30, (t - lastT) / 1000); lastT = t; step(dt / 2); step(dt / 2); normals(); buildIndex(); sfxMotion(); draw(); raf = requestAnimationFrame(frame); }
     api.start = (layout) => { cancelAnimationFrame(raf); build(layout); normals(); buildIndex(); lastT = performance.now(); raf = requestAnimationFrame(frame); };
     api.settleNow = () => { Lj = Lv = Lt; settle(); };
-    api.state = () => ({ Lv, Lt, Ucur, topTear, printing, Rv, Rt, bunch: coil && coil.hB, slotY });
+    api.state = () => ({ Lv, Lt, Ucur, topTear, printing, Rv, Rt, bunch: coil && coil.hB, slotY, held: !!hold });
     api.tex = () => T;
     api.hover = () => hoverItem && hoverItem.id;
     api.hint = () => { const mine = items.filter((it) => it.u0 >= lastU0 && it.u1 <= Lv);
