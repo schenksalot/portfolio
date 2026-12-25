@@ -166,12 +166,12 @@
       <li><button id="kEx" aria-haspopup="dialog">Extras</button></li>
       <li><a href="https://www.linkedin.com/in/charlesalexanderschenk/" target="_blank" rel="noopener">LinkedIn<span class="sr-only"> (opens in a new tab)</span></a></li>
       <li><a href="https://www.instagram.com/schenksalot/" target="_blank" rel="noopener">Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
-      <li><a href="assets/docs/alex-schenk-resume.pdf" target="_blank" rel="noopener">Resume (PDF)<span class="sr-only"> (opens in a new tab)</span></a></li>
+      <li><a href="assets/docs/alex-schenk-resume.pdf?v=20261225" target="_blank" rel="noopener">Resume (PDF)<span class="sr-only"> (opens in a new tab)</span></a></li>
     </ul>
     <div class="sr-only" id="aboutText"></div>
   </nav>
   </main>
-  <noscript><p style="position:fixed;inset:auto 18px 18px;font:15px/1.5 sans-serif;max-width:32em">This site prints itself on a receipt, which needs JavaScript. You can still reach Alex on <a href="https://www.linkedin.com/in/charlesalexanderschenk/">LinkedIn</a>, by <a href="mailto:c.alex.schenk@gmail.com">email</a>, or read the <a href="assets/docs/alex-schenk-resume.pdf">resume</a>.</p></noscript>
+  <noscript><p style="position:fixed;inset:auto 18px 18px;font:15px/1.5 sans-serif;max-width:32em">This site prints itself on a receipt, which needs JavaScript. You can still reach Alex on <a href="https://www.linkedin.com/in/charlesalexanderschenk/">LinkedIn</a>, by <a href="mailto:c.alex.schenk@gmail.com">email</a>, or read the <a href="assets/docs/alex-schenk-resume.pdf?v=20261225">resume</a>.</p></noscript>
 
   <div class="pane" id="msgOv" role="dialog" aria-labelledby="msgH"><div class="in">
       <div class="hd"><h2 id="msgH">Say hi</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
@@ -204,10 +204,10 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20261226"></script>
+<script src="js/paper.js?v=20261226c"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
-  const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf" };
+  const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
   const today = () => new Date().toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
   const toast = (s) => { const t = document.getElementById("toast"); t.textContent = s; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1700); };
 
@@ -221,14 +221,14 @@
     { t: "hr" },
     { t: "c", s: "— ideas —" },
     { t: "gap", h: 4 },
-    { t: "item", l: "Divorce isn't D.I.Y.", r: "+24%", note: "The cheap option cost more.", sub: "law firm campaign · 2026", id: "p0" },
-    { t: "item", l: "Wikipedia (spec)", r: "1 brief", note: "An answer is only the beginning.", sub: "brand strategy · 2026", id: "p1" },
-    { t: "item", l: "Phrases (the band)", r: "400K", note: "Opposing forces make the best ideas.", sub: "six years of a band · 2019–now", id: "p2" },
+    { t: "item", l: "Divorce isn't D.I.Y.", r: "+24%", note: "The cheap option cost more.", sub: "law firm campaign · 2026", id: "p0", bold: "semi" },
+    { t: "item", l: "Wikipedia (spec)", r: "1 brief", note: "An answer is only the beginning.", sub: "brand strategy · 2026", id: "p1", bold: "semi" },
+    { t: "item", l: "Phrases (the band)", r: "400K", note: "Opposing forces make the best ideas.", sub: "six years of a band · 2019–now", id: "p2", bold: "semi" },
     { t: "hr" },
     { t: "row", l: "subtotal", r: "creativity" },
     { t: "row", l: "total", r: "hire me", bold: true },
     { t: "bar", id: "scan", kind: "scan" },
-    { t: "c", s: "no returns. keep the receipt." },
+    { t: "c", s: "no returns." },
   ];
   const ABOUT = [
     { t: "cut" },
@@ -355,7 +355,9 @@
   const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
   function layout() {
     const W = innerWidth, H = innerHeight, narrow = W < 560 || (W < 760 && H > W * .8),   // sideways phones get the wide layout
-      P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
+      P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045))),
+      mid = !narrow && W < H * 1.45 && H >= 600;   // squarer screens: the name stands sideways in two stacked lines
+
     // the bar: top left on wide screens; on narrow ones, bottom right on the same margins (the paper may hang over it)
     const say = document.getElementById("bar"); say.classList.toggle("low", narrow);
     // wide: top left; on touch screens (a sideways phone or a tablet) a little bigger for thumbs
@@ -379,6 +381,17 @@
       pw = Math.max(200, Math.min(380, W - P - inkR - gap - side * 2));
       nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
       slotX = W - P - side - pw / 2 + 3;   // printer body's right edge (inset 3px in its drawing) sits on the same margin as the name's left
+    } else if (mid) {   // two lines turned sideways on the left, reading up; the receipt as big as fits to their right
+      side = 33; const gap = 30, barH = say.offsetHeight, m100 = inkCtx(100), th = m100.aA / 100;
+      let fs = Math.min(100 * (H - 2 * P - barH - 26) / w100, (W - 2 * P) * .42 / (.95 + th));
+      const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
+      const avail = W - 2 * P - inkW - gap - side * 2 + 3, room = H - (P + 88) - P * .6;
+      let lo = 260, hi = Math.max(260, Math.min(420, avail));
+      if (PaperMeasure(MAIN, hi) <= room) lo = hi; else for (let k = 0; k < 12; k++) { const mm = (lo + hi) / 2; if (PaperMeasure(MAIN, mm) <= room) lo = mm; else hi = mm; }
+      pw = Math.round(lo);
+      const groupW = inkW + gap + side * 2 - 3 + pw, inkL = P + Math.max(0, (W - 2 * P - groupW) / 2), x0 = inkL - inkTop;
+      nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
+      slotX = inkL + inkW + gap + side + pw / 2;
     } else {        // giant and stacked in the bottom-left; the receipt sits to its right and only nips the k
       side = 33; const A = W - 2 * P, cw100 = w100 / 6, OV = .14, lb100 = inkLeft(100);
       pw = Math.max(260, Math.min(360, W * .24));

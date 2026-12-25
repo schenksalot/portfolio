@@ -54,9 +54,9 @@
     g.save(); g.scale(S, S); g.fillStyle = "#151515"; g.strokeStyle = "#151515";
     for (const o of L.ops) {
       if (o.k === "text") {
-        g.font = `${o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase(), adv = g.measureText("M").width;
+        g.font = `${o.bold === "semi" ? 650 : o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase(), adv = g.measureText("M").width;
         let x = o.align === "c" ? o.x - adv * s.length / 2 : o.x; const dens = .86 + rnd() * .14;
-        for (const ch of s) { g.globalAlpha = inkAt(o.y) * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold) g.fillText(ch, x + .45, o.y); x += adv; }
+        for (const ch of s) { g.globalAlpha = inkAt(o.y) * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true) g.fillText(ch, x + .45, o.y); x += adv; }
       } else if (o.k === "hr") { g.globalAlpha = .85 * inkAt(o.y); for (let x = L.pad; x < pw - L.pad; x += 7) g.fillRect(x, o.y, 4, 1.3); }
       else if (o.k === "cut") {   // - - - - - - ✂   the universal "cut here", scissors at the right facing left
         const a = .9 * inkAt(o.y), x0 = pw - L.pad, s = L.fs / 13; g.globalAlpha = a; g.lineWidth = 1.15 * s; g.lineCap = "round";
