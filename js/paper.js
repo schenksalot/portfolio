@@ -149,7 +149,7 @@
     let S, T, pw, slotX, slotY, W, H, dpr;
     let vk, N, P, Ov, Nm, Cr, Pin, rowState, nRows, ci, cj, crest, ck, crmin, crmax, cOff, nC;
     let Rt = 0, Rv = 0, coil = null, bottomU = 0;
-    let laser = 0, laserU = 0, scanU = 0, motion = 0, hint = null, lastU0 = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
+    let blinkT = -1e9, laser = 0, laserU = 0, scanU = 0, motion = 0, hint = null, lastU0 = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
     const api = {};
 
     function build(layout) {
@@ -461,8 +461,11 @@
         if (hint.scan) { const l = (t - n * 230 - 150) / 800; if (l > 0 && l < 1) hs = hint.scan.u1 - (hint.scan.u1 - hint.scan.u0) * (l < .5 ? 2 * l * l : 1 - 2 * (1 - l) * (1 - l)); }
         if (t > n * 230 + 1100) hint = null; }
       gl.uniform3f(U.hov, hv ? hv.u0 : -1, hv ? hv.u1 : -1, ha);
-      laser += ((scanItem || hs != null ? 1 : 0) - laser) * .25; if (scanItem) laserU = scanU; else if (hs != null) laserU = hs;
-      gl.uniform4f(U.scan, 0, 0, laserU, laser > .01 ? laser * (.93 + Math.random() * .07) : 0);
+      // pulling the trigger: the beam cuts out for an instant, then fires back a touch brighter
+      const be = performance.now() - blinkT, bl = be < 110 ? 0 : be < 210 ? 1.35 : 1;
+      laser += ((scanItem || hs != null || be < 500 ? 1 : 0) - laser) * .25; if (scanItem) laserU = scanU; else if (hs != null) laserU = hs;
+      const lv = be < 210 ? bl : laser * (.93 + Math.random() * .07);
+      gl.uniform4f(U.scan, 0, 0, laserU, lv > .01 ? lv : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.t, 0);
       // soft shadow on the wall: several jittered translucent passes, offset by each point's distance from the wall
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -488,12 +491,12 @@
       return null;
     }
     const itemAt = (h) => h && items.find((it) => h.u >= it.u0 && h.u <= it.u1 && (it.u0 > Lv - 2000) && h.u < Lv) || null;
-    let down = null, last = null, clickT, laserT;
+    let down = null, last = null, laserT;
     function unproj(mx, my, z) { const s = (F - z) / F; return [W / 2 + (mx - W / 2) * s, H / 2 + (my - H / 2) * s]; }
     api.rmax = 0;
     addEventListener("wheel", (e) => { if (o.blocked && o.blocked()) return; Rt = Math.max(0, Math.min(api.rmax, Rt + e.deltaY)); }, { passive: true });
     // two fingers mean a pinch-zoom: the paper lets go so the gesture belongs to the browser
-    const fingers = new Set(), letGo = () => { down = null; hold = null; scanItem = null; hoverItem = null; clearTimeout(clickT); document.body.style.cursor = ""; };
+    const fingers = new Set(), letGo = () => { down = null; hold = null; scanItem = null; hoverItem = null; document.body.style.cursor = ""; };
     addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); letGo(); });
     addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") { fingers.add(e.pointerId); if (fingers.size > 1) return letGo(); }
@@ -535,22 +538,14 @@
     addEventListener("pointerup", (e) => {
       fingers.delete(e.pointerId);
       if (down && down.touch && (scanItem || hoverItem)) { clearTimeout(laserT); laserT = setTimeout(() => { if (!down) { scanItem = null; hoverItem = null; } }, scanItem ? 900 : 420); }
-      if (down && !down.moved && down.h) { const it = itemAt(down.h); if (it) { clearTimeout(clickT); clickT = setTimeout(() => o.onItem && o.onItem(it.id), 260); } }
+      if (down && !down.moved && down.h) { const it = itemAt(down.h); if (it) { o.onItem && o.onItem(it.id); } }
       down = null; hold = null; document.body.style.cursor = "";
     });
-    addEventListener("dblclick", (e) => {
-      clearTimeout(clickT); const h = hit(e.clientX, e.clientY); if (!h) return;
-      sfx("crinkle");
-      // crumple: shorten the paper's fibres at random so it buckles into lasting wrinkles
-      const r0 = (h.i / COLS) | 0, lo = Math.max(0, r0 - 22), hi = Math.min(nRows - 1, r0 + 22);
-      for (let k = 0; k < nC; k++) if (crmin[k] >= lo && crmax[k] <= hi && ck[k] >= .9) crest[k] *= .955 + Math.random() * .045;
-      for (let r = lo; r <= hi; r++) for (let c = 0; c < COLS; c++) { const p = r * COLS + c; Cr[p] = Math.min(1.3, Cr[p] + .55); if (rowState[r] === 1) Ov[p * 3 + 2] -= (Math.random() - .3) * 9; }
-    });
-
     let raf, lastT = performance.now();
     function frame(t) { const dt = Math.min(1 / 30, (t - lastT) / 1000); lastT = t; step(dt / 2); step(dt / 2); normals(); buildIndex(); sfxMotion(); draw(); raf = requestAnimationFrame(frame); }
     api.start = (layout) => { cancelAnimationFrame(raf); build(layout); normals(); buildIndex(); lastT = performance.now(); raf = requestAnimationFrame(frame); };
     api.settleNow = () => { Lj = Lv = Lt; settle(); };
+    api.blink = () => { blinkT = performance.now(); };
     api.state = () => ({ Lv, Lt, Ucur, topTear, printing, Rv, Rt, bunch: coil && coil.hB, slotY, held: !!hold });
     api.tex = () => T;
     api.hover = () => hoverItem && hoverItem.id;

@@ -188,7 +188,6 @@
       <ul class="tiles"><li>Photographs</li><li>Paintings</li><li>Doodles</li><li>Music</li><li>Design</li></ul>
       <details class="credits"><summary>Sound credits</summary>
         <p>Receipt printing, paper rustling, thin paper rip and ticket machine recordings are public domain (CC0) from Freesound: <a href="https://freesound.org/s/461879/" target="_blank" rel="noopener">15FPanska_KristynaHaupt</a>, <a href="https://freesound.org/s/653953/" target="_blank" rel="noopener">12beesinatrenchcoat</a>, <a href="https://freesound.org/s/723881/" target="_blank" rel="noopener">matucha</a>, <a href="https://freesound.org/s/772976/" target="_blank" rel="noopener">Licorne_En_Fer</a>.</p>
-        <p>“<a href="https://freesound.org/s/706516/" target="_blank" rel="noopener">Crumpling paper 019</a>” by tosha73, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, trimmed and level-matched.</p>
         <p>All clips trimmed and edited for this site.</p>
       </details>
     </div></div>
@@ -205,7 +204,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js"></script>
+<script src="js/paper.js?v=20261225b"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf" };
@@ -402,7 +401,7 @@
   }
   // light runs along the tear blade, like a knife edge catching it
   function glint() { if (RM.matches) return; const g = pr.querySelector(".glint"); if (!g || !geo) return;
-    g.animate([{ transform: "translateX(0)", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: `translateX(${geo.pw + 2 * geo.side + 120}px)`, opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.4,0,.3,1)" }); }
+    g.animate([{ transform: `translateX(${geo.pw + 2 * geo.side + 120}px)`, opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: "translateX(0)", opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.4,0,.3,1)" }); }
   function drawPrinter() {
     const { pw, side, slotX } = geo; pr.innerHTML = printerSVG(pw, side, printerState);
     pr.style.left = (slotX - (pw + side * 2) / 2) + "px"; pr.style.top = geo.top + "px";
@@ -427,7 +426,7 @@
   // ------------------------------------------------------------------ sound: everything is synthesised, nothing to download
   const Sound = (() => {
     // real recordings, trimmed tight and faded so nothing trails; the flicker notes are synthesised
-    const FILES = ["print-loop", "feed-loop", "rustle-loop", "tear-1", "tear-2", "tear-3", "crinkle-1", "crinkle-2", "crinkle-3", "beep"];
+    const FILES = ["print-loop", "feed-loop", "rustle-loop", "tear-1", "tear-2", "tear-3", "beep"];
     let ctx = null, out, on = false, buf = {}, pr = null, prStop = 0, rust = null, blank = false;
     // iPhone: Web Audio is silenced by the ring/silent switch unless the page is also playing a media element,
     // so a silent looping <audio> runs while sound is on; and the first sound has to start inside the tap itself
@@ -475,7 +474,6 @@
         clearTimeout(prStop); prStop = setTimeout(() => stopPrint(false), 120); },
       pull(v) { if (rust) rust.v = Math.max(rust.v, 10 + v); },
       tear() { if (ready()) play(pick("tear"), .28, .94 + Math.random() * .12); },
-      crinkle() { if (ready()) play(pick("crinkle"), .25, .92 + Math.random() * .16); },
       rustle(v) { if (!ready() || !rust) return; rust.v += (v - rust.v) * .25;
         const target = rust.v < 2 ? 0 : Math.min(.22, (rust.v - 2) / 24 * .22), t = ctx.currentTime;
         if (target === rust.cur || (target > 0 && Math.abs(target - rust.cur) < .004)) return; rust.cur = target;
@@ -540,7 +538,7 @@
     setTimeout(() => (o === msgOv ? document.getElementById("msgText") : o.querySelector(".x")).focus({ preventScroll: true }), 60); };
   document.querySelectorAll("[data-close]").forEach((x) => x.onclick = () => close(x.closest(".pane")));
   // the receipt doesn't react to what happens inside a panel or a case study
-  [...panes, document.getElementById("case")].forEach((el) => ["pointerdown", "pointermove", "pointerup", "wheel", "dblclick"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true })));
+  [...panes, document.getElementById("case")].forEach((el) => ["pointerdown", "pointermove", "pointerup", "wheel"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true })));
   addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (caseEl.classList.contains("on")) closeCase(); else panes.forEach(close); });
   document.getElementById("sayhi").onclick = () => msgOv.classList.contains("on") ? close(msgOv) : open(msgOv);
   const body = () => encodeURIComponent(document.getElementById("msgText").value);
@@ -623,7 +621,7 @@
     try { sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 7200, sfx,
       onItem: (id) => {
         if (id[0] === "p") openCase(+id[1]);
-        else if (id === "scan") { Sound.beep(); setTimeout(() => open(exOv), 350); }
+        else if (id === "scan") { Sound.beep(); sim && sim.blink && sim.blink(); setTimeout(() => open(exOv), 350); }
         else if (id === "say") open(msgOv);
         else if (LINKS[id.slice(2)]) window.open(LINKS[id.slice(2)], "_blank", "noopener");
       },

@@ -3,7 +3,7 @@
 Portfolio of Alex Schenk. A receipt printer prints the work; the paper is a small cloth simulation in WebGL.
 
 - `index.html` – the page: layout, receipt copy, case studies, sound, panels
-- `js/paper.js` – paper physics and rendering (tearing, crumpling, bunching, ink)
+- `js/paper.js` – paper physics and rendering (tearing, bunching, ink)
 - `assets/` – fonts, sound clips, photo, resume
 - `404.html` – not-found page
 
