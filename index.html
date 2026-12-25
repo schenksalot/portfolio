@@ -34,7 +34,6 @@
   .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: pinch-zoom;   /* one finger is the paper's; two fingers zoom */ user-select: none; -webkit-user-select: none; }
-  #name .nA, #name .nS { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
   #paper { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
   #printer { position: fixed; z-index: 4; }
@@ -205,7 +204,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20261227b"></script>
+<script src="js/paper.js?v=20261228b"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -355,79 +354,63 @@
     const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
   const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
   function layout() {
-    const W = innerWidth, H = innerHeight, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045)));
-    // three layouts: wide screens (and sideways phones) get the giant stacked name; squarer and tall screens turn it sideways
-    // in two stacked lines; only when those two lines and a receipt can't sit side by side does it become one sideways line
-    const wide = W >= H * 1.45 || (H < 600 && W >= 560);
-    let stackFs = 0;
-    if (!wide) { nameEl.innerHTML = "Alex<br>Schenk"; nameEl.style.fontSize = "100px"; nameEl.style.transform = "none";
-      const w100s = nameEl.offsetWidth, th = inkCtx(100).aA / 100, barH = document.getElementById("bar").offsetHeight;
-      stackFs = Math.min(100 * (H - 2 * P - barH - 26) / w100s, (W - 2 * P) * .42 / (.95 + th));
-      if (W - 2 * P - stackFs * (.95 + th) - 30 - 66 + 3 < 250) stackFs = 0; }
-    const mid = !wide && stackFs > 0, narrow = !wide && !mid;
-
-    // the bar: top left on wide screens; on narrow ones, bottom right on the same margins (the paper may hang over it)
-    const say = document.getElementById("bar"); say.classList.toggle("low", narrow);
-    // wide: top left; on touch screens (a sideways phone or a tablet) a little bigger for thumbs
-    if (!narrow) { say.style.transformOrigin = "0 0"; say.style.transform = matchMedia("(pointer: coarse)").matches ? "scale(1.25)" : "none"; }
-    Object.assign(say.style, narrow ? { left: "auto", top: "auto", right: P + "px", bottom: P + "px" } : { left: P + "px", top: P + "px", right: "auto", bottom: "auto" });
+    const W = innerWidth, H = innerHeight, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
+    const say = document.getElementById("bar"); say.style.transform = "none";
+    const coarse = matchMedia("(pointer: coarse)").matches, barW = say.offsetWidth, barH = say.offsetHeight;
     document.body.style.setProperty("--P", P + "px"); let region = null;
-    nameEl.innerHTML = narrow ? "Alex Schenk" : mid ? "Alex<br>Schenk" : '<span class="nA">Alex</span><span class="nS">Schenk</span>';
-    chars = splitChars(nameEl); chars.forEach((c) => c.setAttribute("aria-hidden", "true"));   // the h1's aria-label reads the name once, not letter by letter
+    // the name's proportions at 100px: two stacked lines, and one line
     nameEl.style.fontSize = "100px"; nameEl.style.transform = "none";
-    const w100 = nameEl.offsetWidth, h100 = nameEl.offsetHeight;
+    nameEl.innerHTML = "Alex<br>Schenk"; const w100s = nameEl.offsetWidth, h100s = nameEl.offsetHeight;
+    nameEl.innerHTML = "Alex Schenk"; const w100i = nameEl.offsetWidth;
+    const th = inkCtx(100).aA / 100, lb100 = inkLeft(100), cw100 = w100s / 6, OV = .14;
+
+    // 1. the receipt comes first: as wide as it can be while the first receipt still prints entirely on screen
+    const fit = (room, cap) => { let lo = 200, hi = Math.max(200, Math.min(760, cap)); if (PaperMeasure(MAIN, hi) <= room) return Math.round(hi);
+      for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (PaperMeasure(MAIN, m) <= room) lo = m; else hi = m; } return Math.round(lo); };
+    const minName = 52 * th + 12;   // the smallest the name may get: one sideways line at 52px
+    const S1 = 33, pwTop = fit(H - (P + 88) - P - 10, A - 2 * S1 + 3 - minName);
+
+    // 2. the name takes the space that's left, in whichever form makes it biggest
+    const left = A - (pwTop + 2 * S1 - 3), topBar = barH * (coarse ? 1.25 : 1);
+    const fWide = Math.min((left - 8) * 100 / (w100s - lb100 - OV * cw100), (H - 2 * P - topBar - 40) * 100 / h100s);   // stacked, may nip the receipt's k
+    const fMid = Math.min((H - 2 * P - topBar - 26) * 100 / w100s, (left - 30) / (.95 + th));                              // two sideways lines
+    const mode = Math.max(fWide, fMid) >= 70 ? (fWide >= fMid ? "wide" : "mid") : "inline";
+    const narrow = mode === "inline";
+    say.classList.toggle("low", narrow);
+
     let slotX, pw, side;
-    if (narrow) {   // sideways, reading up from the bottom-left corner; the receipt keeps to its own column
+    if (mode === "inline") {   // one sideways line up the left edge; controls bottom right; the receipt must clear them
       side = 22; const gap = 12;
-      const fs = Math.min(100 * (H - 2 * P - 44) / w100, W * .15, 80);
-      // where the letters' ink starts inside the rotated line box, so their tops line up with "say hi"
-      const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, thick = m.aA;
-      const x0 = P - inkTop, inkR = P + thick;
-      // bigger, thumb-sized controls, but never closer than 32px to the name
-      say.style.transform = "none"; const bs = Math.max(1, Math.min(1.4, (W - P - inkR - 32) / say.offsetWidth));
-      say.style.transformOrigin = "100% 100%"; say.style.transform = `scale(${bs.toFixed(3)})`;
-      pw = Math.max(200, Math.min(380, W - P - inkR - gap - side * 2));
-      nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
-      slotX = W - P - side - pw / 2 + 3;   // printer body's right edge (inset 3px in its drawing) sits on the same margin as the name's left
-    } else if (mid) {   // two lines turned sideways on the left, reading up; the receipt as big as fits to their right
-      side = 33; const gap = 30;
-      let fs = stackFs;
-      const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
-      const avail = W - 2 * P - inkW - gap - side * 2 + 3, room = H - (P + 88) - P * .6;
-      let lo = 250, hi = Math.max(250, Math.min(420, avail));
-      if (PaperMeasure(MAIN, hi) <= room) lo = hi; else for (let k = 0; k < 12; k++) { const mm = (lo + hi) / 2; if (PaperMeasure(MAIN, mm) <= room) lo = mm; else hi = mm; }
-      pw = Math.round(lo);
-      const groupW = inkW + gap + side * 2 - 3 + pw, inkL = P + Math.max(0, (W - 2 * P - groupW) / 2), x0 = inkL - inkTop;
-      nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P}px) rotate(-90deg)`;
+      // controls: thumb-sized (up to 1.4x) but never closer than 32px to the smallest name
+      const bs = Math.max(1, Math.min(1.4, (W - P - (P + 52 * th) - 32) / barW));
+      Object.assign(say.style, { left: "auto", top: "auto", right: P + "px", bottom: P + "px", transformOrigin: "100% 100%", transform: `scale(${bs.toFixed(3)})` });
+      pw = fit(H - P - 88 - (P + barH * bs + 16) - 10, A - 2 * side + 3 - (52 * th + gap));
+      const fs = Math.min(100 * (H - 2 * P) / w100i, 96, (A - (pw + 2 * side - 3) - gap) / th);
+      const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = m.aA;
+      const groupW = inkW + gap + pw + 2 * side - 3, inkL = P + Math.max(0, (A - groupW) / 2);
+      nameEl.innerHTML = "Alex Schenk"; nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${inkL - inkTop}px, ${H - P}px) rotate(-90deg)`;
       slotX = inkL + inkW + gap + side + pw / 2;
-    } else {        // wide: "Alex" stands sideways in the bottom-left corner, "Schenk" runs along the bottom beside it; the receipt only nips the k
-      side = 33; const A = W - 2 * P, OV = .14;
-      const c = inkCtx(100) && inkCtx.c, word = (t) => { const mt = c.measureText(t); return { l: -mt.actualBoundingBoxLeft, w: mt.actualBoundingBoxLeft + mt.actualBoundingBoxRight }; };
-      c.font = "100px Array"; const a100 = word("Alex"), s100 = word("Schenk"), th100 = inkCtx(100).aA, g100 = 14, cw100 = s100.w / 6;
-      pw = Math.max(260, Math.min(360, W * .24));
-      const barH = say.offsetHeight * (matchMedia("(pointer: coarse)").matches ? 1.25 : 1);
-      let f = Math.min((A - pw - side) * 100 / (th100 + g100 + s100.w - OV * cw100), (H - 2 * P - barH - 30) * 100 / a100.w);
-      const k = f / 100, m = inkCtx(f), lh = f * .95, inkTop = (lh - (m.fA + m.fD)) / 2 + m.fA - m.aA, th = m.aA;
-      const groupW = th + g100 * k + (s100.w - OV * cw100) * k + pw + side - 3, L0 = P + (A - groupW) / 2;   // left edge of the ink
-      const nA = nameEl.querySelector(".nA"), nS = nameEl.querySelector(".nS");
-      nameEl.style.fontSize = f + "px"; nameEl.style.transform = "none";
-      // Alex: turned to read upward, its first letter's ink sitting on the bottom margin
-      nA.style.transform = `translate(${L0 - inkTop}px, ${H - P + a100.l * k}px) rotate(-90deg)`;
-      // Schenk: its ink bottom on the same margin, starting just right of Alex
-      const sL = L0 + th + g100 * k;
-      nS.style.transform = `translate(${sL - s100.l * k}px, ${H - P - inkTop - th}px)`;
-      slotX = sL + s100.w * k - OV * cw100 * k + pw / 2;
-      // then grow the receipt toward the name (it may cover the k) as long as the first receipt still fits on screen
-      const right = slotX + pw / 2, room = H - (P + 88) - P * .6;
-      if (window.PaperMeasure) { let lo = pw, hi = Math.max(pw, Math.min(420, W * .46));
-        if (PaperMeasure(MAIN, hi) <= room) lo = hi; else for (let q = 0; q < 12; q++) { const mm = (lo + hi) / 2; if (PaperMeasure(MAIN, mm) <= room) lo = mm; else hi = mm; }
-        const barR = P + say.getBoundingClientRect().width + 14;   // and never so wide the printer crowds "say hi"
-        lo = Math.max(pw, Math.min(lo, right - side - barR));
-        pw = Math.round(lo); slotX = right - pw / 2; }
-      // the open space above "Schenk", right of "Alex": say hi and extras open here
-      const r = { l: sL, t: P + barH + Math.max(26, P * .7), r: slotX - pw / 2 - side - 28, b: H - P - th - Math.max(22, P * .6) };
-      if (r.r - r.l >= 320 && r.b - r.t >= 200) region = r;
+    } else {
+      side = S1; pw = pwTop;
+      Object.assign(say.style, { left: P + "px", top: P + "px", right: "auto", bottom: "auto", transformOrigin: "0 0", transform: coarse ? "scale(1.25)" : "none" });
+      nameEl.innerHTML = "Alex<br>Schenk";
+      if (mode === "mid") {   // two lines turned sideways on the left, reading up
+        const gap = 30, fs = fMid, m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
+        const groupW = inkW + gap + pw + 2 * side - 3, inkL = P + Math.max(0, (A - groupW) / 2);
+        nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${inkL - inkTop}px, ${H - P}px) rotate(-90deg)`;
+        slotX = inkL + inkW + gap + side + pw / 2;
+      } else {                // giant and stacked in the bottom-left; the receipt sits to its right and only nips the k
+        const f = fWide, k = f / 100, nameW = w100s * k, lb = lb100 * k, overlap = OV * cw100 * k;
+        const groupW = nameW - lb - overlap + pw + side - 3, x0 = P + (A - groupW) / 2 - lb;
+        nameEl.style.fontSize = f + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P - nameEl.offsetHeight}px)`;
+        slotX = x0 + nameW - overlap + pw / 2;
+        // the open space between the top bar and the name: say hi and extras open here
+        const m = inkCtx(f), lineTop = H - P - nameEl.offsetHeight, capTop = lineTop + (f * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA;
+        const r = { l: x0 + lb, t: P + topBar + Math.max(26, P * .7), r: slotX - pw / 2 - side - 28, b: capTop - Math.max(22, P * .6) };
+        if (r.r - r.l >= 320 && r.b - r.t >= 200) region = r;
+      }
     }
+    chars = splitChars(nameEl); chars.forEach((c) => c.setAttribute("aria-hidden", "true"));   // the h1's aria-label reads the name once, not letter by letter
     // if the printer would crowd "say hi", it drops just below it
     const sb = say.getBoundingClientRect(), top = !narrow && slotX - pw / 2 - side < P + sb.width + 14 ? P + sb.height + 16 : P;
     geo = { pw, side, slotX, top, P, region };
@@ -435,6 +418,7 @@
     drawPrinter();
     return { slotX, slotY: top + 88, pw };
   }
+
   // light runs along the tear blade, like a knife edge catching it
   function glint() { if (RM.matches) return; const g = pr.querySelector(".glint"); if (!g || !geo) return;
     g.animate([{ transform: `translateX(${geo.pw + 2 * geo.side + 120}px)`, opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: "translateX(0)", opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.4,0,.3,1)" }); }

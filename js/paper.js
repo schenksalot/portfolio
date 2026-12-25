@@ -20,7 +20,7 @@
 
   // lay out blocks top→bottom; returns { h, draw(ictx, top) , items:[{y0,y1,id,kind}] }
   function layoutBlocks(blocks, pw, S, measure) {
-    const fs = Math.max(10, Math.min(15.5, pw / 360 * 13)), lh = fs * 1.55, pad = Math.max(14, pw * .07), inner = pw - pad * 2;
+    const fs = Math.max(10, pw / 360 * 13), lh = fs * 1.55, pad = Math.max(14, pw * .07), inner = pw - pad * 2;
     measure.font = `500 ${fs}px "Geist Mono"`; const adv = measure.measureText("M").width, perLine = Math.floor(inner / adv);
     const wrap = (s, n) => { const out = []; let line = ""; s.split(" ").forEach((w) => { if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line); return out; };
     let y = pad * .9; const ops = [], items = [];
@@ -30,9 +30,9 @@
       else if (b.t === "c" || b.t === "tiny") { const size = b.t === "tiny" ? fs * .82 : fs; wrap(b.s, Math.floor(inner / (adv * size / fs))).forEach((ln) => { ops.push({ k: "text", s: ln, x: pw / 2, y: y + size, size, align: "c", bold: b.bold }); y += size * 1.55; }); }
       else if (b.t === "big") { const size = Math.min(fs * 1.75, inner / (b.s.length * .62)); ops.push({ k: "text", s: b.s, x: pw / 2, y: y + size * 1.05, size, align: "c", bold: true }); y += size * 1.5; }
       else if (b.t === "row" || b.t === "item") {
-        const l = b.l.toUpperCase(), r = (b.r || "").toUpperCase(), dots = Math.max(2, perLine - l.length - r.length - 2);
+        const pl = perLine, l = b.l.toUpperCase(), r = (b.r || "").toUpperCase(), dots = Math.max(2, pl - l.length - r.length - 2);
         ops.push({ k: "text", s: `${l} ${".".repeat(dots)} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh;
-        if (b.note) wrap(b.note, Math.floor(perLine * 1.12)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .9, size: fs * .86, light: true }); y += fs * 1.4; });
+        if (b.note) wrap(b.note, Math.floor(pl * 1.12)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .9, size: fs * .86, light: true }); y += fs * 1.4; });
         if (b.sub) { ops.push({ k: "text", s: b.sub, x: pad, y: y + fs * .95, size: fs * .74, light: true }); y += fs * 1.35; }
         if (b.id) items.push({ y0: y0 - 2, y1: y + 2, id: b.id, kind: "item" });
         y += b.t === "item" && b.sub ? fs * .9 : fs * .25;
