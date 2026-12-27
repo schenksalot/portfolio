@@ -364,7 +364,6 @@
   let chars = [], printerState = "ready", geo = null;
   const inkCtx = (fs) => { const c = (inkCtx.c ||= document.createElement("canvas").getContext("2d")); c.font = `${fs}px Array`;
     const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
-  const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
   function layout() {
     // narrower than a phone, the edges tighten so the receipt keeps as much width as it can
     const W = innerWidth, H = innerHeight, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
@@ -373,9 +372,9 @@
     document.body.style.setProperty("--P", P + "px"); let region = null;
     // the name's proportions at 100px: two stacked lines, and one line
     nameEl.style.fontSize = "100px"; nameEl.style.transform = "none";
-    nameEl.innerHTML = "Alex<br>Schenk"; const w100s = nameEl.offsetWidth, h100s = nameEl.offsetHeight;
+    nameEl.innerHTML = "Alex<br>Schenk"; const w100s = nameEl.offsetWidth;
     nameEl.innerHTML = "Alex Schenk"; const w100i = nameEl.offsetWidth;
-    const th = inkCtx(100).aA / 100, lb100 = inkLeft(100), cw100 = w100s / 6, OV = .14;
+    const th = inkCtx(100).aA / 100;
 
     // 1. the receipt comes first: as wide as it can be while the first receipt still prints entirely on screen
     const fit = (room, cap) => { const fl = Math.min(200, Math.max(80, cap)); let lo = fl, hi = Math.max(fl, Math.min(760, cap)); if (PaperMeasure(MAIN, hi) <= room) return Math.round(hi);
@@ -383,13 +382,11 @@
     const minName = 52 * th + 12;   // the smallest the name may get: one sideways line at 52px
     const S1 = 33, pwTop = fit(H - (P + 88) - P - 10, A - 2 * S1 + 3 - minName);
 
-    // 2. the name takes the space that's left, in whichever form makes it biggest
+    // 2. the name takes the space that's left
     const left = A - (pwTop + 2 * S1 - 3), topBar = barH * (coarse ? 1.25 : 1);
-    const fWide = Math.min((left - 8) * 100 / (w100s - lb100 - OV * cw100), (H - 2 * P - topBar - 40) * 100 / h100s);   // stacked, may nip the receipt's k
-    const fMid = Math.min((H - 2 * P - topBar - 26) * 100 / w100s, (left - 30) / (.95 + th));                              // two sideways lines
-    // two sideways lines leave a big empty gap when the screen is short for its width: the stacked name fills that better
-    const midGap = left - (fMid * .95 + inkCtx(fMid).aA), midOk = midGap <= Math.max(80, P * 2.2);
-    const mode = Math.max(fWide, fMid) >= 70 ? (fWide >= fMid || (!midOk && fWide >= 70) ? "wide" : "mid") : "inline";
+    const fMid = Math.min((H - 2 * P - topBar - 26) * 100 / w100s, (left - 30) / (.95 + th));   // two sideways lines
+    // two sideways lines whenever they fit at a decent size, however wide the screen; else one sideways line
+    const mode = fMid >= 44 ? "mid" : "inline";
     const narrow = mode === "inline";
     say.classList.toggle("low", narrow);
 
@@ -401,36 +398,31 @@
       pw = fit(H - P - 88 - (P + barH * bs + 16) - 10, A - 2 * side + 3 - (nMin * th + gap));
       const fs = Math.min(100 * (H - 2 * P) / w100i, Math.max(nMin, Math.min(96, (A - (pw + 2 * side - 3) - gap) / th)));   // never taller than the screen
       const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = m.aA;
-      // the name starts on the left margin and the printer ends on the right one: any spare width widens the gap between them
-      const inkL = P + 1;
+      // spare width is shared evenly between the left margin, the gap and the right margin
+      const body = pw + side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - gap) / 2)), inkL = edge + 1;
+      const prR = Math.min(W - P, W - edge - body / 2 + pw / 2 + side);   // the printer's right edge; the controls line up with it
       // and they never reach the name
-      bs = Math.max(.45, Math.min(bs, (W - P - (inkL + inkW) - (tiny ? 10 : 16)) / barW));
-      Object.assign(say.style, { left: "auto", top: "auto", right: P + "px", bottom: P + "px", transformOrigin: "100% 100%", transform: `scale(${bs.toFixed(3)})` });
+      bs = Math.max(.45, Math.min(bs, (prR - (inkL + inkW) - (tiny ? 10 : 16)) / barW));
+      Object.assign(say.style, { left: "auto", top: "auto", right: W - prR + "px", bottom: P + "px", transformOrigin: "100% 100%", transform: `scale(${bs.toFixed(3)})` });
       nameEl.innerHTML = "Alex Schenk"; nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${inkL - inkTop}px, ${H - P}px) rotate(-90deg)`;
-      slotX = W - P - side - pw / 2;
+      slotX = prR - side - pw / 2;
     } else {
       side = S1; pw = pwTop;
       Object.assign(say.style, { left: P + "px", top: P + "px", right: "auto", bottom: "auto", transformOrigin: "0 0", transform: coarse ? "scale(1.25)" : "none" });
       nameEl.innerHTML = "Alex<br>Schenk";
-      if (mode === "mid") {   // two lines turned sideways on the left, reading up
-        const gap = 30, fs = fMid, m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
-        // the name starts on the left margin, under say hi; the printer ends on the right margin; the gap (at least 30px) takes what's left
-        slotX = W - P - side - pw / 2;
-        nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${P + 1 - inkTop}px, ${H - P}px) rotate(-90deg)`;
-      } else {                // giant and stacked in the bottom-left; the receipt sits to its right and only nips the k
-        const f = fWide, k = f / 100, nameW = w100s * k, lb = lb100 * k, overlap = OV * cw100 * k;
-        const groupW = nameW - lb - overlap + pw + side - 3, x0 = P + (A - groupW) / 2 - lb;
-        nameEl.style.fontSize = f + "px"; nameEl.style.transform = `translate(${x0}px, ${H - P - nameEl.offsetHeight}px)`;
-        slotX = x0 + nameW - overlap + pw / 2;
-        // the open space between the top bar and the name: say hi and extras open here
-        const m = inkCtx(f), lineTop = H - P - nameEl.offsetHeight, capTop = lineTop + (f * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA;
-        const r = { l: x0 + lb, t: P + topBar + Math.max(26, P * .7), r: slotX - pw / 2 - side - 28, b: capTop - Math.max(22, P * .6) };
-        if (r.r - r.l >= 320 && r.b - r.t >= 200) region = r;
-      }
+      // two lines turned sideways on the left, reading up. The spare width is shared out evenly: the margin left of the
+      // name, the gap between name and printer, and the margin right of the printer all match (never less than P at the
+      // edges, never less than 30px between). Say hi sits on the name's left edge.
+      const fs = fMid, m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
+      // the printer overhangs the paper by `side` on each side: balance on a width halfway between the two
+      const body = pw + side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - 30) / 2));
+      slotX = Math.min(W - P - side - pw / 2, W - edge - body / 2);
+      nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${edge + 1 - inkTop}px, ${H - P}px) rotate(-90deg)`;
+      say.style.left = edge + "px";
     }
     chars = splitChars(nameEl); chars.forEach((c) => c.setAttribute("aria-hidden", "true"));   // the h1's aria-label reads the name once, not letter by letter
     // if the printer would crowd "say hi", it drops just below it
-    const sb = say.getBoundingClientRect(), top = !narrow && slotX - pw / 2 - side < P + sb.width + 14 ? P + sb.height + 16 : P;
+    const sb = say.getBoundingClientRect(), top = !narrow && slotX - pw / 2 - side < sb.right + 14 ? P + sb.height + 16 : P;
     geo = { pw, side, slotX, top, P, region };
     placePanes();
     drawPrinter();
