@@ -152,7 +152,7 @@
 
     let S, T, pw, slotX, slotY, W, H, dpr;
     let vk, N, P, Ov, Nm, Cr, Pin, rowState, nRows, ci, cj, crest, ck, crmin, crmax, cOff, nC;
-    let Rt = 0, Rv = 0, coil = null, bottomU = 0;
+    let Rt = 0, Rv = 0, coil = null, bottomU = 0, strain = 0;
     let blinkT = -1e9, laser = 0, laserU = 0, scanU = 0, motion = 0, hint = null, lastU0 = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
     const api = {};
 
@@ -348,13 +348,18 @@
         else if (Math.random() < .5) { burst = 1; const f = Math.random() < dt * 2.2 ? 16 + Math.random() * 14 : 5 + Math.random() * 11; Lj = Math.min(Lt, Lj + f); sfx("feed", f); }
       }
       if (Lj >= Lt && printing) { printing = false; o.onPrinted && o.onPrinted(); }
-      const Lp = Lv; Lv += (Lj - Lv) * .3;
+      // close to ripping, the paper stretches a few pixels out of the slot and trembles under the strain
+      // tension builds over the last stretch of the roll, then the strain past its end takes it to breaking
+      const endK = extraRoll > 0 ? Math.max(0, Math.min(1, 1 - (Lmax - Lj) / (extraRoll * .3))) : 0, sk = Math.min(1, endK * .35 + Math.min(1, strain / STRAIN) * .65), give = sk * sk * 20;
+      const Lp = Lv; Lv += (Lj + give - Lv) * .3;
+      if (sk > .25) for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1) continue; const j = (Math.random() - .5) * sk * .5; for (let c = 0; c < COLS; c++) Ov[(r * COLS + c) * 3] += j; }
       // scrolling slides the receipt up; the top bunches loosely under the slot
-      const hang = Lv - (topTear + 1) * ROW, room = H - slotY - 30; { let lo = 0, hi = Math.max(0, hang); for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (bunchH(m) + hang - m > room - 50) lo = m; else hi = m; } api.rmax = hang > room - 50 ? hi : 0; }
+      // it can always be pushed up, however short it is, until only a little still hangs below the pile
+      const hang = Lv - (topTear + 1) * ROW; api.rmax = Math.max(0, hang - 24); strain *= Math.pow(.993, dt * 120);   // the strain eases off over about a second
       Rt = Math.min(Rt, api.rmax); const Rp = Rv; { const d = (Rt - Rv) * .09; Rv += Math.max(-6, Math.min(6, d)); } if (Rv < .5 && Rt === 0) Rv = 0;
       // the hanging part moves with the push, so scrolling slides the receipt rather than yanking it
       // stiff paper: what the printer feeds out pushes the hanging part down with it
-      if (Rv !== Rp || Lv !== Lp) { const dY = (Lv - Lp) * .55 + (Rv ? bunchH(Rv) - Rv : 0) - (Rp ? bunchH(Rp) - Rp : 0);
+      if (Rv !== Rp || Lv !== Lp) { const dY = (Lv - Lp) * (performance.now() - pullT < 250 ? .95 : .55) + (Rv ? bunchH(Rv) - Rv : 0) - (Rp ? bunchH(Rp) - Rp : 0);
         for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1 || r * ROW >= Math.min(Lv, Lp) - Math.max(Rv, Rp)) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3 + 1; P[i] += dY; Ov[i] += dY; } } }
       if (burst) { const kz = (Math.random() - .3) * 2.4, kx = (Math.random() - .5) * 1.1;
         for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1) continue; const w = Math.min(1, (Lv - r * ROW) / 400);
@@ -498,7 +503,35 @@
     let down = null, last = null, laserT;
     function unproj(mx, my, z) { const s = (F - z) / F; return [W / 2 + (mx - W / 2) * s, H / 2 + (my - H / 2) * s]; }
     api.rmax = 0;
-    addEventListener("wheel", (e) => { if (o.blocked && o.blocked()) return; Rt = Math.max(0, Math.min(api.rmax, Rt + e.deltaY)); }, { passive: true });
+    // scrolling: down pushes the receipt up into a loose pile under the slot; up lets it back down, and once it's all
+    // hanging, keeps going: more paper pulls out of the printer, and past the end of the roll it rips off at the blade
+
+    // a gesture is one swipe (finger down to up) or one run of wheel events (a trackpad's momentum included)
+    let gest = { t: 0, bunched: 0, pulled: 0, fromBunch: false, atEnd: false, dir: 0, lastA: 0, decay: false }, pullT = 0;
+    const newGesture = () => { gest = { t: performance.now(), bunched: 0, pulled: 0, fromBunch: Rt > 0, atEnd: Lj >= Lmax - 3, dir: 0, lastA: 0, decay: false }; };
+    const STRAIN = 200;
+    // d: scroll amount (down > 0); hx: the hand's sideways motion, so a slanted pull swings the paper that way
+    function scrollBy(d, hx = 0) {
+      const dir = Math.sign(d); if (dir && gest.dir && dir !== gest.dir) newGesture(); if (dir) gest.dir = dir; gest.t = performance.now();
+      if (d > 0) {   // bunching resists: one gesture pushes up at most about a third of the receipt
+        strain = 0; const cap = Math.max(110, api.rmax * .35), add = Math.min(d * .4, 32, cap - gest.bunched);
+        if (add > 0) { gest.bunched += add; Rt = Math.max(0, Math.min(api.rmax, Rt + add)); } return; }
+      if (Rt > 0) { Rt = Math.max(0, Rt + d); return; }
+      if (gest.fromBunch) return;                                 // unbunching settles at hanging; pulling out takes a fresh gesture
+      if (topTear + 1 >= Math.floor((Lv - 1) / ROW)) return;   // nothing hanging yet
+      // the roll resists: paper only gives a little at a time, and stiffer the further it's out; ripping takes a firm pull
+      // each gesture draws out a modest length at most, eased (no sudden cascade); it can only rip if the paper was already all the way out
+      if (Lj < Lmax) { const left = (Lmax - Lj) / Math.max(1, extraRoll), cap = Math.max(70, extraRoll * .32) - gest.pulled,
+          f = Math.min(-d * (.16 + .16 * left), 4 + 8 * left, Lmax - Lj, cap);
+        if (f > 0) { gest.pulled += f; Lj += f; Lt = Math.max(Lt, Lj); pullT = performance.now(); sfx("pull", f); swing(hx); } }
+      else if (!gest.atEnd) return;
+      else { swing(hx); if ((strain += -d * .7) > STRAIN) { strain = 0; tearAt(Math.floor((Lv - 1) / ROW)); } else sfx("pull", 1.5); }
+    }
+    // nudge the hanging paper sideways with the pull, more toward its free end
+    function swing(hx) { let k = Math.max(-.3, Math.min(.3, hx * .02)); if (Math.abs(k) < .01) return; k = Math.sign(k) * Math.min(Math.abs(k), 2 - (gest.sw || 0)); if (k * Math.sign(k) <= 0) return; gest.sw = (gest.sw || 0) + Math.abs(k);   // a slight angle: a little swing per swipe
+      for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1) continue; const w = Math.min(1, (Lv - r * ROW) / 320); for (let c = 0; c < COLS; c++) Ov[(r * COLS + c) * 3] -= k * w; } }
+    addEventListener("wheel", (e) => { if (o.blocked && o.blocked()) return; const a = Math.abs(e.deltaY); if (performance.now() - gest.t > 110 || (gest.decay && a > gest.lastA * 1.7 && a > 8)) newGesture();
+      gest.decay = a < gest.lastA; gest.lastA = a; const u = e.deltaMode === 1 ? 16 : 1; scrollBy(e.deltaY * u, -e.deltaX * u); }, { passive: true });
     // two fingers mean a pinch-zoom: the paper lets go so the gesture belongs to the browser
     const fingers = new Set(), letGo = () => { down = null; hold = null; scanItem = null; hoverItem = null; document.body.style.cursor = ""; };
     addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); letGo(); });
@@ -508,7 +541,7 @@
       const h = hit(e.clientX, e.clientY), touch = e.pointerType === "touch"; if (!h && !touch) return;
       // a finger on the barcode shows the laser where it lands (there's no hover on touch screens)
       if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } else if (it) { clearTimeout(laserT); hoverItem = it; hint = null; } }
-      e.preventDefault(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab",
+      e.preventDefault(); newGesture(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab",
         bunch: !!h && rowState[r] === 0 && r > topTear && r * ROW < Lv && Rv >= .5 };
       document.body.style.cursor = "grabbing";
     });
@@ -525,7 +558,7 @@
           if (!down.touch && down.mode === "grab" && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) down.mode = "scroll"; }
         if (down.touch && !down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.mode = (down.pinned || Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x) * 1.3) ? "scroll" : "grab";
         if (down.touch && down.mode) { scanItem = null; hoverItem = null; }
-        if (down.mode === "scroll") { down.moved = true; Rt = Math.max(0, Math.min(api.rmax, Rt - (e.clientY - down.ly))); down.ly = e.clientY; return; }
+        if (down.mode === "scroll") { down.moved = true; scrollBy(-(e.clientY - down.ly), e.clientX - (down.lx ?? down.x)); down.ly = e.clientY; down.lx = e.clientX; return; }
         if (down.mode !== "grab") return;
         if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5 && !down.pinned) { down.moved = true; hold = { i: down.h.i, x: 0, y: 0, z: P[down.h.i * 3 + 2] }; hoverItem = null; }
         if (hold) { const [x, y] = unproj(e.clientX, e.clientY, hold.z); hold.x = x; hold.y = y; hold.z = Math.max(hold.z, 8); }
