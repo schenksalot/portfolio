@@ -6,9 +6,10 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="favicon.ico?v=33" sizes="any">
-<link rel="icon" href="assets/favicon.svg?v=33" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=33">
+<link rel="icon" href="favicon.ico?v=35" sizes="any">
+<link rel="icon" href="assets/favicon-33.svg?v=35" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon-33.png?v=35">
+<link rel="manifest" href="site.webmanifest?v=35">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://schenksalot.com/">
 <meta property="og:title" content="Alex Schenk · sees problems sideways">
@@ -48,7 +49,7 @@
   .bar .sayhi { all: unset; color: var(--gtext); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; }
   .bar .sayhi:focus-visible, .keys a:focus-visible, .keys button:focus-visible, .credits summary:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; border-radius: 2px; }
   .bar .sayhi { margin-right: 8px; display: inline-flex; align-items: center; gap: 7px; }
-  .hand { width: 14px; height: 14px; transform-origin: 65% 85%; margin-top: -2px; }
+  .hand { width: 17px; height: 17px; transform-origin: 55% 90%; margin-top: -3px; }
   .hand.wave, .sayhi:hover .hand { animation: wave 1.1s ease-in-out; }
   @keyframes wave { 0%, 100% { transform: rotate(0); } 12% { transform: rotate(16deg); } 26% { transform: rotate(-9deg); } 40% { transform: rotate(14deg); } 54% { transform: rotate(-5deg); } 68% { transform: rotate(9deg); } 82% { transform: rotate(0); } }
   .sw { all: unset; box-sizing: border-box; position: relative; width: 38px; height: 21px; border-radius: 99px; border: 1.5px solid var(--green); cursor: pointer; transition: background .25s; }
@@ -79,9 +80,13 @@
   .box { position: relative; display: flex; flex: 1; min-height: 110px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--bg); transition: border-color .2s, box-shadow .2s; }
   .pane.full .box { flex: none; height: min(42vh, 260px); }
   .box:focus-within { border-color: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 16%, transparent); }
-  .box textarea { all: unset; display: block; flex: 1; box-sizing: border-box; font: 16px/1.5 "Switzer"; padding: 12px 14px 48px; color: var(--ink); white-space: pre-wrap; overflow: auto; }
+  .box textarea { all: unset; display: block; flex: 1; box-sizing: border-box; font: 16px/1.5 "Switzer"; padding: 12px 14px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+    /* inside the flex box it must not grow with its text: it wraps at the border and scrolls up and down when full */
+    width: 100%; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .box textarea::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); }
-  .send { position: absolute; right: 7px; bottom: 7px; display: flex; gap: 4px; }
+  /* below the box, flush with its right edge */
+  .send { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 8px -7px 0 0; flex: none; }
+  .send span { font: 700 14px/1 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--gtext); margin-right: 4px; }
   .send button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--gtext); transition: background .2s, color .2s; }
   .send button:hover, .send button:focus-visible { background: var(--green); color: var(--bg); }
   .send svg { width: 18px; height: 18px; }
@@ -128,8 +133,7 @@
   .keys hr { border: 0; border-top: 1px dashed #999; margin: 8px 0; }
   @media (max-width: 759px) { .keys { bottom: calc(var(--P, 18px) + 44px); }
     /* thumb-sized send buttons on phones (44px, Apple's minimum tap size) */
-    .send { right: 6px; bottom: 6px; gap: 6px; } .send button { width: 46px; height: 46px; } .send svg { width: 24px; height: 24px; }
-    .box textarea { padding-bottom: 60px; } }
+    .send { gap: 6px; margin-right: -9px; } .send span { font-size: 15px; } .send button { width: 46px; height: 46px; } .send svg { width: 24px; height: 24px; } }
   body.nogl .keys { position: fixed !important; width: min(340px, calc(100vw - 36px)); height: auto; overflow: visible; clip-path: none; white-space: normal; padding: 18px 20px; top: calc(var(--P, 18px) + 50px); bottom: auto; right: var(--P, 18px); }
   .credits { margin-top: 1.6em; font: 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .06em; color: var(--sub); }
   .credits summary { cursor: pointer; text-transform: uppercase; letter-spacing: .14em; width: max-content; list-style: none; }
@@ -145,7 +149,7 @@
   <h1 id="name" aria-label="Alex Schenk"></h1>
   <canvas id="paper" aria-hidden="true"></canvas>
   <div id="printer" aria-hidden="true"></div>
-  <header class="bar" id="bar"><button class="sayhi" id="sayhi" aria-haspopup="dialog"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>say hi</button><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
+  <header class="bar" id="bar"><button class="sayhi" id="sayhi" aria-haspopup="dialog"><svg class="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.31 11.28C17.40 11.22 17.69 11.06 17.82 10.90C17.94 10.73 17.99 10.51 18.07 10.31C18.15 10.11 18.23 9.91 18.31 9.71C18.39 9.51 18.47 9.32 18.55 9.12C18.63 8.92 18.70 8.72 18.78 8.52C18.87 8.32 18.93 8.11 19.04 7.93C19.15 7.75 19.28 7.57 19.44 7.43C19.60 7.30 19.80 7.20 20.00 7.14C20.20 7.08 20.43 7.07 20.64 7.09C20.85 7.10 21.07 7.15 21.26 7.24C21.45 7.33 21.63 7.47 21.76 7.63C21.89 7.79 21.99 8.00 22.04 8.20C22.10 8.40 22.11 8.63 22.10 8.84C22.10 9.05 22.05 9.26 22.01 9.47C21.97 9.68 21.92 9.89 21.87 10.10C21.82 10.31 21.77 10.52 21.73 10.72C21.68 10.93 21.63 11.14 21.58 11.35C21.54 11.56 21.49 11.77 21.44 11.98C21.39 12.19 21.34 12.39 21.30 12.60C21.25 12.81 21.20 13.02 21.16 13.23C21.11 13.44 21.06 13.65 21.01 13.85C20.97 14.06 20.92 14.27 20.87 14.48C20.82 14.69 20.78 14.90 20.73 15.11C20.68 15.32 20.64 15.52 20.59 15.73C20.54 15.94 20.49 16.15 20.45 16.36C20.40 16.57 20.35 16.78 20.30 16.98C20.24 17.19 20.18 17.40 20.12 17.60C20.05 17.80 19.98 18.01 19.89 18.20C19.81 18.40 19.72 18.59 19.62 18.78C19.52 18.97 19.42 19.16 19.30 19.34C19.19 19.52 19.06 19.70 18.94 19.87C18.81 20.04 18.67 20.21 18.53 20.37C18.39 20.53 18.24 20.68 18.08 20.83C17.93 20.97 17.77 21.11 17.60 21.25C17.43 21.38 17.26 21.51 17.08 21.63C16.90 21.75 16.72 21.86 16.53 21.96C16.35 22.07 16.16 22.16 15.96 22.25C15.77 22.34 15.57 22.42 15.37 22.49C15.17 22.57 14.96 22.63 14.75 22.69C14.55 22.74 14.34 22.79 14.13 22.83C13.92 22.87 13.71 22.89 13.49 22.92C13.28 22.94 13.07 22.96 12.85 22.96C12.64 22.97 12.42 22.96 12.21 22.94C12.00 22.93 11.78 22.91 11.57 22.88C11.36 22.85 11.15 22.82 10.94 22.77C10.73 22.72 10.52 22.66 10.32 22.60C10.12 22.54 9.91 22.47 9.71 22.39C9.52 22.31 9.32 22.21 9.13 22.12C8.94 22.02 8.75 21.92 8.57 21.81C8.38 21.70 8.21 21.58 8.04 21.45C7.86 21.33 7.69 21.19 7.53 21.05C7.37 20.91 7.22 20.76 7.07 20.61C6.92 20.46 6.77 20.30 6.64 20.14C6.50 19.97 6.37 19.80 6.25 19.62C6.13 19.45 6.01 19.27 5.90 19.09C5.79 18.90 5.70 18.71 5.61 18.52C5.51 18.32 5.43 18.12 5.35 17.93C5.26 17.73 5.18 17.53 5.09 17.34C5.01 17.14 4.93 16.94 4.85 16.74C4.77 16.55 4.68 16.35 4.60 16.15C4.52 15.95 4.44 15.76 4.36 15.56C4.27 15.36 4.19 15.16 4.11 14.97C4.03 14.77 3.94 14.57 3.86 14.37C3.78 14.18 3.70 13.98 3.62 13.78C3.53 13.58 3.45 13.39 3.36 13.19C3.28 12.99 3.20 12.79 3.12 12.60C3.03 12.40 2.95 12.20 2.87 12.00C2.79 11.81 2.70 11.61 2.62 11.41C2.54 11.21 2.46 11.02 2.37 10.82C2.29 10.62 2.20 10.43 2.13 10.23C2.05 10.03 1.96 9.83 1.92 9.62C1.88 9.41 1.86 9.19 1.89 8.98C1.91 8.77 1.97 8.55 2.07 8.37C2.17 8.19 2.32 8.01 2.48 7.88C2.65 7.76 2.86 7.67 3.06 7.62C3.26 7.56 3.48 7.55 3.70 7.54C3.91 7.52 4.23 7.53 4.34 7.52C4.32 7.41 4.29 7.06 4.24 6.83C4.19 6.60 4.10 6.39 4.04 6.16C3.99 5.94 3.92 5.71 3.92 5.48C3.91 5.25 3.95 5.00 4.03 4.79C4.11 4.58 4.26 4.37 4.42 4.22C4.59 4.07 4.81 3.96 5.03 3.88C5.24 3.81 5.49 3.80 5.72 3.78C5.95 3.77 6.30 3.78 6.42 3.78C6.41 3.66 6.37 3.31 6.37 3.08C6.38 2.84 6.39 2.60 6.45 2.38C6.51 2.16 6.60 1.92 6.74 1.74C6.88 1.56 7.08 1.41 7.28 1.31C7.49 1.21 7.73 1.15 7.96 1.14C8.19 1.13 8.44 1.17 8.65 1.25C8.87 1.33 9.04 1.51 9.24 1.63C9.43 1.76 9.73 1.94 9.83 2.00C9.92 1.93 10.16 1.73 10.33 1.59C10.50 1.46 10.65 1.29 10.84 1.20C11.03 1.10 11.25 1.06 11.46 1.04C11.67 1.03 11.90 1.05 12.10 1.11C12.30 1.17 12.51 1.28 12.67 1.41C12.83 1.55 12.95 1.74 13.06 1.92C13.17 2.10 13.24 2.31 13.33 2.51C13.42 2.71 13.50 2.91 13.58 3.11C13.66 3.30 13.74 3.50 13.83 3.70C13.91 3.90 14.00 4.10 14.08 4.30C14.17 4.50 14.25 4.70 14.33 4.90C14.41 5.10 14.49 5.30 14.58 5.49C14.66 5.69 14.75 5.89 14.83 6.09C14.91 6.29 14.99 6.49 15.08 6.69C15.16 6.89 15.24 7.09 15.33 7.29C15.41 7.49 15.49 7.68 15.58 7.88C15.66 8.08 15.74 8.28 15.83 8.48C15.91 8.68 15.99 8.88 16.07 9.08C16.16 9.28 16.24 9.48 16.32 9.67C16.41 9.87 16.49 10.07 16.58 10.27C16.66 10.47 16.71 10.70 16.83 10.87C16.95 11.03 17.23 11.21 17.31 11.28ZM9.88 1.98C9.89 2.07 9.89 2.35 9.91 2.54C9.93 2.73 9.97 2.91 10.02 3.10C10.06 3.28 10.13 3.46 10.19 3.63C10.26 3.81 10.34 3.98 10.41 4.16C10.49 4.33 10.56 4.51 10.63 4.68C10.70 4.85 10.77 5.03 10.85 5.20C10.92 5.38 11.00 5.55 11.07 5.72C11.14 5.90 11.21 6.07 11.28 6.25C11.35 6.42 11.43 6.60 11.50 6.77C11.57 6.94 11.65 7.12 11.72 7.29C11.79 7.47 11.87 7.64 11.94 7.82C12.01 7.99 12.09 8.16 12.16 8.34C12.23 8.51 12.31 8.69 12.38 8.86C12.45 9.03 12.52 9.21 12.60 9.38C12.67 9.56 12.74 9.73 12.82 9.90C12.89 10.08 12.96 10.25 13.03 10.43C13.11 10.60 13.23 10.86 13.27 10.94M6.42 3.80C6.48 3.88 6.68 4.09 6.79 4.24C6.89 4.40 6.97 4.58 7.05 4.76C7.14 4.93 7.20 5.11 7.28 5.29C7.35 5.47 7.43 5.65 7.50 5.82C7.57 6.00 7.65 6.18 7.72 6.36C7.80 6.53 7.87 6.71 7.94 6.89C8.02 7.07 8.10 7.24 8.17 7.42C8.25 7.60 8.32 7.78 8.39 7.96C8.47 8.13 8.54 8.31 8.61 8.49C8.69 8.67 8.76 8.84 8.84 9.02C8.91 9.20 8.99 9.38 9.06 9.55C9.14 9.73 9.21 9.91 9.28 10.09C9.36 10.27 9.43 10.44 9.51 10.62C9.58 10.80 9.65 10.98 9.73 11.16C9.80 11.33 9.92 11.59 9.96 11.68M4.36 7.53C4.42 7.60 4.62 7.80 4.73 7.95C4.83 8.11 4.91 8.28 4.99 8.45C5.07 8.62 5.14 8.80 5.21 8.97C5.28 9.14 5.36 9.32 5.43 9.49C5.50 9.66 5.57 9.84 5.65 10.01C5.72 10.18 5.79 10.36 5.86 10.53C5.93 10.70 6.01 10.88 6.08 11.05C6.15 11.22 6.22 11.40 6.30 11.57C6.37 11.74 6.44 11.92 6.51 12.09C6.59 12.26 6.66 12.43 6.73 12.61C6.81 12.78 6.87 12.96 6.95 13.13C7.02 13.30 7.15 13.55 7.19 13.64"/></svg>say hi</button><button class="sw" id="themeTog" aria-label="Dark mode" aria-pressed="false"><span class="knob">
       <svg class="a" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="2.3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M6 .9v1.2M6 9.9v1.2M.9 6h1.2M9.9 6h1.2M2.4 2.4l.85.85M8.75 8.75l.85.85M2.4 9.6l.85-.85M8.75 3.25l.85-.85"/></g></svg>
       <svg class="b" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.6 7.9A3.9 3.9 0 0 1 4.1 3.4 3.9 3.9 0 1 0 8.6 7.9Z" fill="currentColor"/></svg></span></button>
     <button class="sw" id="soundTog" aria-label="Sound" aria-pressed="false"><span class="knob">
@@ -176,11 +180,11 @@
   <div class="pane" id="msgOv" role="dialog" aria-labelledby="msgH"><div class="in">
       <div class="hd"><h2 id="msgH">Say hi</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
       <p id="msgHint">Write your message here, then send it via text or email.</p>
-      <div class="box"><textarea id="msgText" placeholder="Hey Alex, …" aria-label="Your message" aria-describedby="msgHint"></textarea>
-        <div class="send">
+      <div class="box"><textarea id="msgText" placeholder="Hey Alex, …" aria-label="Your message" aria-describedby="msgHint"></textarea></div>
+        <div class="send" role="group" aria-labelledby="sendL"><span id="sendL">Send:</span>
           <button id="sendText" aria-label="Send as a text message" title="Text it"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5V16.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/></svg></button>
           <button id="sendEmail" aria-label="Send as an email" title="Email it"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></button>
-        </div></div>
+        </div>
     </div></div>
   <div class="pane" id="exOv" role="dialog" aria-labelledby="exH"><div class="in">
       <div class="hd"><h2 id="exH">Extras</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
@@ -205,7 +209,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20270101c"></script>
+<script src="js/paper.js?v=20270105g"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -219,7 +223,7 @@
   const MAIN = [
     { t: "cut" },
     { t: "c", s: `*** ${today()} ***` },
-    { t: "big", s: "ALEX SCHENK" },
+    { t: "big", s: "ALEX SCHENK", id: "name" },
     { t: "c", s: "sees problems sideways" },
     { t: "hr" },
     { t: "c", s: "— ideas —" },
@@ -248,14 +252,19 @@
     { t: "hr" },
     { t: "c", s: "thank you. come again." },
   ];
-  const OUT = [
+  const outReceipt = (head, sub) => [
     { t: "cut" },
     { t: "c", s: "*** printer notice ***" },
-    { t: "big", s: "OUT OF INK" },
-    { t: "c", s: "refill it by refreshing the page." },
+    { t: "big", s: head },
+    { t: "c", s: sub },
     { t: "hr" },
-    { t: "link", s: "→ or say hi ←", id: "say" },
+    { t: "link", s: "→ view extras ←", id: "ex" },
+    { t: "link", s: "→ say hi ←", id: "say" },
   ];
+  const OUT = outReceipt("OUT OF INK", "refill it by clicking below.");
+  // printing on anyway: a new headline each time (the ink is gone before they run out), signed underneath
+  const STILL_H = ["STILL OUT OF INK", "STILL NO INK", "STILL OUT", "NOPE. STILL OUT", "INK: STILL 0%", "OUT. STILL."];
+  const SIGNED = "website designed by Alex Schenk in 2026";
 
   // ------------------------------------------------------------------ the dispenser
   function printerSVG(pw, side, state) {
@@ -357,7 +366,8 @@
     const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
   const inkLeft = (fs) => { inkCtx(fs); const c = inkCtx.c; c.font = `${fs}px Array`; return Math.min(-c.measureText("Alex").actualBoundingBoxLeft, -c.measureText("Schenk").actualBoundingBoxLeft); };
   function layout() {
-    const W = innerWidth, H = innerHeight, P = Math.round(Math.max(18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
+    // narrower than a phone, the edges tighten so the receipt keeps as much width as it can
+    const W = innerWidth, H = innerHeight, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
     const say = document.getElementById("bar"); say.style.transform = "none";
     const coarse = matchMedia("(pointer: coarse)").matches, barW = say.offsetWidth, barH = say.offsetHeight;
     document.body.style.setProperty("--P", P + "px"); let region = null;
@@ -368,7 +378,7 @@
     const th = inkCtx(100).aA / 100, lb100 = inkLeft(100), cw100 = w100s / 6, OV = .14;
 
     // 1. the receipt comes first: as wide as it can be while the first receipt still prints entirely on screen
-    const fit = (room, cap) => { let lo = 200, hi = Math.max(200, Math.min(760, cap)); if (PaperMeasure(MAIN, hi) <= room) return Math.round(hi);
+    const fit = (room, cap) => { const fl = Math.min(200, Math.max(80, cap)); let lo = fl, hi = Math.max(fl, Math.min(760, cap)); if (PaperMeasure(MAIN, hi) <= room) return Math.round(hi);
       for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (PaperMeasure(MAIN, m) <= room) lo = m; else hi = m; } return Math.round(lo); };
     const minName = 52 * th + 12;   // the smallest the name may get: one sideways line at 52px
     const S1 = 33, pwTop = fit(H - (P + 88) - P - 10, A - 2 * S1 + 3 - minName);
@@ -377,31 +387,36 @@
     const left = A - (pwTop + 2 * S1 - 3), topBar = barH * (coarse ? 1.25 : 1);
     const fWide = Math.min((left - 8) * 100 / (w100s - lb100 - OV * cw100), (H - 2 * P - topBar - 40) * 100 / h100s);   // stacked, may nip the receipt's k
     const fMid = Math.min((H - 2 * P - topBar - 26) * 100 / w100s, (left - 30) / (.95 + th));                              // two sideways lines
-    const mode = Math.max(fWide, fMid) >= 70 ? (fWide >= fMid ? "wide" : "mid") : "inline";
+    // two sideways lines leave a big empty gap when the screen is short for its width: the stacked name fills that better
+    const midGap = left - (fMid * .95 + inkCtx(fMid).aA), midOk = midGap <= Math.max(80, P * 2.2);
+    const mode = Math.max(fWide, fMid) >= 70 ? (fWide >= fMid || (!midOk && fWide >= 70) ? "wide" : "mid") : "inline";
     const narrow = mode === "inline";
     say.classList.toggle("low", narrow);
 
     let slotX, pw, side;
     if (mode === "inline") {   // one sideways line up the left edge; controls bottom right; the receipt must clear them
-      side = 22; const gap = 12;
-      // controls: thumb-sized (up to 1.4x) but never closer than 32px to the smallest name
-      const bs = Math.max(1, Math.min(1.4, (W - P - (P + 52 * th) - 32) / barW));
-      Object.assign(say.style, { left: "auto", top: "auto", right: P + "px", bottom: P + "px", transformOrigin: "100% 100%", transform: `scale(${bs.toFixed(3)})` });
-      pw = fit(H - P - 88 - (P + barH * bs + 16) - 10, A - 2 * side + 3 - (52 * th + gap));
-      const fs = Math.min(100 * (H - 2 * P) / w100i, 96, (A - (pw + 2 * side - 3) - gap) / th);
+      side = 22; const gap = tiny ? 14 : 24, nMin = tiny ? 22 : 52, room = tiny ? 10 : 32;   // gap: the least room between the name and the receipt
+      // controls: thumb-sized (up to 1.4x) but never closer than 32px to the smallest name; on the tiniest screens they shrink instead
+      let bs = Math.max(tiny ? .5 : 1, Math.min(1.4, (W - P - (P + nMin * th) - room) / barW));
+      pw = fit(H - P - 88 - (P + barH * bs + 16) - 10, A - 2 * side + 3 - (nMin * th + gap));
+      const fs = Math.min(100 * (H - 2 * P) / w100i, Math.max(nMin, Math.min(96, (A - (pw + 2 * side - 3) - gap) / th)));   // never taller than the screen
       const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = m.aA;
-      const groupW = inkW + gap + pw + 2 * side - 3, inkL = P + Math.max(0, (A - groupW) / 2);
+      // the name starts on the left margin and the printer ends on the right one: any spare width widens the gap between them
+      const inkL = P + 1;
+      // and they never reach the name
+      bs = Math.max(.45, Math.min(bs, (W - P - (inkL + inkW) - (tiny ? 10 : 16)) / barW));
+      Object.assign(say.style, { left: "auto", top: "auto", right: P + "px", bottom: P + "px", transformOrigin: "100% 100%", transform: `scale(${bs.toFixed(3)})` });
       nameEl.innerHTML = "Alex Schenk"; nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${inkL - inkTop}px, ${H - P}px) rotate(-90deg)`;
-      slotX = inkL + inkW + gap + side + pw / 2;
+      slotX = W - P - side - pw / 2;
     } else {
       side = S1; pw = pwTop;
       Object.assign(say.style, { left: P + "px", top: P + "px", right: "auto", bottom: "auto", transformOrigin: "0 0", transform: coarse ? "scale(1.25)" : "none" });
       nameEl.innerHTML = "Alex<br>Schenk";
       if (mode === "mid") {   // two lines turned sideways on the left, reading up
         const gap = 30, fs = fMid, m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
-        const groupW = inkW + gap + pw + 2 * side - 3, inkL = P + Math.max(0, (A - groupW) / 2);
-        nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${inkL - inkTop}px, ${H - P}px) rotate(-90deg)`;
-        slotX = inkL + inkW + gap + side + pw / 2;
+        // the name starts on the left margin, under say hi; the printer ends on the right margin; the gap (at least 30px) takes what's left
+        slotX = W - P - side - pw / 2;
+        nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${P + 1 - inkTop}px, ${H - P}px) rotate(-90deg)`;
       } else {                // giant and stacked in the bottom-left; the receipt sits to its right and only nips the k
         const f = fWide, k = f / 100, nameW = w100s * k, lb = lb100 * k, overlap = OV * cw100 * k;
         const groupW = nameW - lb - overlap + pw + side - 3, x0 = P + (A - groupW) / 2 - lb;
@@ -547,18 +562,40 @@
   setSound(false);   // browsers only allow sound after a click, so it always starts off
 
   // ------------------------------------------------------------------ printing sequence: receipt → customer copy → receipt … → out of ink
-  let sim, seq = 0, last = null, out = false, hintsLeft = 2, glinted = false;
+  let rollWait = 0, sim, seq = 0, last = null, out = false, stillN = 0, outInk = 0, linkMin = 0, hintsLeft = 2, glinted = false;
   function printNext(why) {
-    if (!sim || sim.state().printing) return;
-    if (out) { Sound.blank = true; sim.print([{ t: "gap", h: 70 }], { inkFrom: 0 }); return; }
+    if (!sim || sim.state().printing || rollWait) return;
     let blocks, opts = {};
-    if (sim.ink() < .26) { blocks = OUT; opts.inkFrom = .34; out = true; printerState = "out"; drawPrinter(); sim.setInk(0); }
-    else blocks = seq % 2 === 0 ? ABOUT : MAIN;
-    seq++;
-    const i0 = sim.print(blocks, opts) || (reboot(blocks, opts.inkFrom ?? sim.ink()), opts.inkFrom ?? sim.ink());
-    last = { blocks, i0 };
+    if (out) {
+      // the notice keeps coming back, fainter each time, until the head prints nothing at all
+      // once the notice has faded away entirely, only the two ways out still print (they never fade past readable)
+      if (outInk <= .015) { blocks = [{ t: "cut" }, { t: "link", s: "→ view extras ←", id: "ex" }, { t: "link", s: "→ say hi ←", id: "say" }]; opts = { inkFrom: 0, floor: 0, linkFloor: linkMin }; }
+      else { blocks = outReceipt(STILL_H[stillN % 6], SIGNED); stillN++;
+        opts = { inkFrom: outInk, floor: 0, linkFloor: linkMin }; outInk = Math.max(0, outInk * .72 - .01); }
+    } else if (sim.ink() < .26) { blocks = OUT; opts = { inkFrom: .34, floor: 0 }; out = true; outInk = .22; printerState = "out"; drawPrinter(); sim.setInk(0); }
+    else { blocks = seq % 2 === 0 ? ABOUT : MAIN; seq++; }
+    Sound.blank = false;
+    // the roll never runs out: when it's full, the machine quietly starts a fresh one
+    let i0 = sim.print(blocks, opts);
+    if (i0 === false) {
+      // the roll is full: a fresh one starts, but only once every torn receipt has fallen away (starting it clears the screen)
+      // a long receipt still hanging is cut at the blade and falls away first, rather than vanishing with the old roll
+      if (!sim.falling() && sim.state().Lv - (sim.state().topTear + 1) * 12 > 40) sim.tear();
+      if (sim.falling()) { if (!rollWait) rollWait = setTimeout(function wait() { if (sim.falling()) rollWait = setTimeout(wait, 120); else { rollWait = 0; reboot(blocks, opts.inkFrom ?? sim.ink(), false, opts.floor, opts.linkFloor); if (blocks === OUT) linkMin = sim.linkInk(); } }, 120);
+        last = { blocks, i0: opts.inkFrom ?? sim.ink(), floor: opts.floor, linkFloor: opts.linkFloor }; return; }
+      i0 = opts.inkFrom ?? sim.ink(); reboot(blocks, i0, false, opts.floor, opts.linkFloor); }
+    // the first notice's links print like the rest of it; later notices never print them any lighter than that
+    if (blocks === OUT) linkMin = sim.linkInk();
+    last = { blocks, i0, floor: opts.floor, linkFloor: opts.linkFloor };
   }
-  function reboot(blocks, ink, instant) { sim.start(layout()); sim.print(blocks, { inkFrom: ink, instant }); }
+  // closing extras or say hi while the printer is dry tops the ink back up, and it prints the ideas again
+  function refill() {
+    if (!out || !sim) return; out = false; stillN = 0; sim.setInk(1); printerState = "ready"; drawPrinter();
+    const go = () => { if (sim.state().printing) return setTimeout(go, 200); seq = 1; Sound.note(5); printNext("refill"); };
+    setTimeout(go, 500);
+  }
+
+  function reboot(blocks, ink, instant, floor, linkFloor) { sim.start(layout()); sim.print(blocks, { inkFrom: ink, instant, floor, linkFloor }); }
 
   // ------------------------------------------------------------------ panels: say hi + extras
   const msgOv = document.getElementById("msgOv"), exOv = document.getElementById("exOv"), panes = [msgOv, exOv];
@@ -579,11 +616,11 @@
     panes.forEach((p) => { p.inert = caseOn; p.setAttribute("aria-modal", p.classList.contains("full") ? "true" : "false"); });
   }
   const restore = () => { const o = opener; opener = null; if (o && document.contains(o) && !o.closest("[inert]")) setTimeout(() => o.focus({ preventScroll: true }), 30); };
-  const close = (p) => { if (!p.classList.contains("on")) return; p.classList.remove("on"); syncInert(); restore(); };
+  const close = (p) => { if (!p.classList.contains("on")) return; p.classList.remove("on"); syncInert(); restore(); refill(); };
   const open = (o) => { const a = document.activeElement; panes.forEach((p) => p !== o && p.classList.remove("on"));
     if (!o.classList.contains("on")) opener = a && a !== document.body ? a : null;
     o.classList.add("on"); o.scrollTop = 0; syncInert();
-    setTimeout(() => (o === msgOv ? document.getElementById("msgText") : o.querySelector(".x")).focus({ preventScroll: true }), 60); };
+    setTimeout(() => o.querySelector(".x").focus({ preventScroll: true }), 60); };
   document.querySelectorAll("[data-close]").forEach((x) => x.onclick = () => { Sound.close(); close(x.closest(".pane")); });
   // the receipt doesn't react to what happens inside a panel or a case study
   [...panes, document.getElementById("case")].forEach((el) => ["pointerdown", "pointermove", "pointerup", "wheel"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation(), { passive: true })));
@@ -594,8 +631,16 @@
   const sendVia = (url) => { Sound.send(); setTimeout(() => location.href = url, Sound.on ? 160 : 0); };
   document.getElementById("sendText").onclick = () => sendVia(`sms:${PHONE}?&body=${body()}`);
   document.getElementById("sendEmail").onclick = () => sendVia(`mailto:${EMAIL}?subject=${encodeURIComponent("Hi Alex")}&body=${body()}`);
-  // typing clicks, from the input itself so phone keyboards count too
-  document.getElementById("msgText").addEventListener("input", (e) => { const t = e.inputType || "";
+  // typing clicks only for on-screen keyboards. A real keyboard stays silent: on touch devices the on-screen
+  // keyboard either sends unidentified keys (Android) or shrinks the visible screen (iPhone/iPad); a hardware
+  // keyboard does neither, and on computers typing is always silent.
+  const msgText = document.getElementById("msgText"), vv = window.visualViewport;
+  let vvFull = vv ? vv.height : innerHeight, softKey = false;
+  const vvBase = () => { if (vv && document.activeElement !== msgText) vvFull = Math.max(vv.height, innerHeight * .9); };
+  if (vv) vv.addEventListener("resize", vvBase); addEventListener("orientationchange", () => setTimeout(() => { vvFull = vv ? vv.height : innerHeight; }, 500));
+  msgText.addEventListener("keydown", (e) => { softKey = e.key === "Unidentified" || e.keyCode === 229; });
+  const onScreenKb = () => matchMedia("(pointer: coarse)").matches && (softKey || (vv && vv.height < vvFull * .78));
+  msgText.addEventListener("input", (e) => { const t = e.inputType || ""; if (!onScreenKb()) return;
     if (t === "insertText" || t === "insertCompositionText") Sound.key(e.data === " " ? "space" : "char"); else if (t.startsWith("delete") || t === "insertLineBreak") Sound.key("deep"); });
 
   // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
@@ -671,12 +716,14 @@
     addEventListener("resize", () => layout()); }
   const loaded = (pr) => pr.catch(() => {});
   Promise.all([loaded(document.fonts.load('100px Array')), loaded(document.fonts.load('16px "Geist Mono"')), loaded(photo.decode())]).then(() => {
-    try { sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 7200, sfx,
+    try { sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 320, inkPerPx: 1 / 5000, sfx,
       onItem: (id) => {
-        if (id !== "scan") Sound.crinkle();   // pressing a line on the paper gives it a little crinkle (the barcode beeps instead)
+        if (id !== "scan" && id !== "name") Sound.crinkle();   // pressing a line on the paper gives it a little crinkle (the barcode beeps instead)
         if (id[0] === "p") openCase(+id[1]);
         else if (id === "scan") { Sound.beep(); sim && sim.blink && sim.blink(); setTimeout(() => open(exOv), 350); }
+        else if (id === "name") flicker(450);   // the name on the receipt sets the big name flickering
         else if (id === "say") open(msgOv);
+        else if (id === "ex") open(exOv);
         else if (LINKS[id.slice(2)]) window.open(LINKS[id.slice(2)], "_blank", "noopener");
       },
       onTear: () => setTimeout(() => printNext("tear"), 700),
@@ -688,7 +735,7 @@
     setTimeout(() => { const h = document.querySelector(".hand"); h.classList.add("wave"); h.addEventListener("animationend", () => h.classList.remove("wave"), { once: true }); }, 2600);
     sim.start(L);
     setTimeout(() => { last = { blocks: MAIN, i0: sim.print(MAIN) }; }, 1450);   // just before the flicker finishes
-    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true); else sim.start(layout()); }, 120); });
+    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true, last.floor, last.linkFloor); else sim.start(layout()); }, 120); });
   });
   window.__printNext = printNext;
 </script>

@@ -9,7 +9,7 @@
 
   function makeTexture(pw, S) {
     const paper = document.createElement("canvas"); paper.width = Math.round(pw * S); paper.height = Math.round(CAP * S);
-    const ctx = paper.getContext("2d");
+    const ctx = paper.getContext("2d", { willReadFrequently: true });   // kept in main memory: copying a fresh strip out of it is cheap
     ctx.fillStyle = "#f7f6f1"; ctx.fillRect(0, 0, paper.width, paper.height);
     // paper fibre: faint speckle + slow tonal drift
     const rnd = seeded(7);
@@ -20,20 +20,27 @@
 
   // lay out blocks top→bottom; returns { h, draw(ictx, top) , items:[{y0,y1,id,kind}] }
   function layoutBlocks(blocks, pw, S, measure) {
-    const fs = Math.max(10, pw / 360 * 13), lh = fs * 1.55, pad = Math.max(14, pw * .07), inner = pw - pad * 2;
+    const fs = Math.max(10, pw / 360 * 13), lh = fs * 1.55, pad = Math.max(pw < 200 ? 9 : 14, pw * .07), inner = pw - pad * 2;
     measure.font = `500 ${fs}px "Geist Mono"`; const adv = measure.measureText("M").width, perLine = Math.floor(inner / adv);
-    const wrap = (s, n) => { const out = []; let line = ""; s.split(" ").forEach((w) => { if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line); return out; };
+    // words longer than a line (only on the narrowest rolls) are split rather than run off the paper
+    const wrap = (s, n) => { const out = []; let line = ""; n = Math.max(4, n);
+      s.split(" ").forEach((w) => { while (w.length > n) { if (line) { out.push(line); line = ""; } out.push(w.slice(0, n)); w = w.slice(n); }
+        if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line); return out; };
     let y = pad * .9; const ops = [], items = [];
     for (const b of blocks) {
       const y0 = y;
       if (b.t === "gap") y += b.h || lh;
       else if (b.t === "c" || b.t === "tiny") { const size = b.t === "tiny" ? fs * .82 : fs; wrap(b.s, Math.floor(inner / (adv * size / fs))).forEach((ln) => { ops.push({ k: "text", s: ln, x: pw / 2, y: y + size, size, align: "c", bold: b.bold }); y += size * 1.55; }); }
-      else if (b.t === "big") { const size = Math.min(fs * 1.75, inner / (b.s.length * .62)); ops.push({ k: "text", s: b.s, x: pw / 2, y: y + size * 1.05, size, align: "c", bold: true }); y += size * 1.5; }
+      else if (b.t === "big") { const size = Math.min(fs * 1.75, inner / (b.s.length * .62)); ops.push({ k: "text", s: b.s, x: pw / 2, y: y + size * 1.05, size, align: "c", bold: true }); if (b.id) items.push({ y0: y, y1: y + size * 1.4, id: b.id, kind: "quiet" }); y += size * 1.5; }   // quiet: clickable, but no black band
       else if (b.t === "row" || b.t === "item") {
-        const pl = perLine, l = b.l.toUpperCase(), r = (b.r || "").toUpperCase(), dots = Math.max(2, pl - l.length - r.length - 2);
-        ops.push({ k: "text", s: `${l} ${".".repeat(dots)} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh;
+        const pl = perLine, l = b.l.toUpperCase(), r = (b.r || "").toUpperCase();
+        if (l.length + r.length + 4 <= pl) { ops.push({ k: "text", s: `${l} ${".".repeat(pl - l.length - r.length - 2)} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh; }
+        else {   // a narrow roll: the label wraps, and the price goes on its last line if it fits, or on a line of its own
+          const ls = wrap(l, pl); ls.forEach((ln, i) => { const last = i === ls.length - 1, fits = last && r && ln.length + r.length + 4 <= pl;
+            ops.push({ k: "text", s: fits ? `${ln} ${".".repeat(pl - ln.length - r.length - 2)} ${r}` : ln, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh;
+            if (last && r && !fits) { ops.push({ k: "text", s: `${".".repeat(Math.max(2, pl - r.length - 1))} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh; } }); }
         if (b.note) wrap(b.note, Math.floor(pl * 1.12)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .9, size: fs * .86, light: true }); y += fs * 1.4; });
-        if (b.sub) { ops.push({ k: "text", s: b.sub, x: pad, y: y + fs * .95, size: fs * .74, light: true }); y += fs * 1.35; }
+        if (b.sub) wrap(b.sub, Math.floor(pl / .74)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .95, size: fs * .74, light: true }); y += fs * 1.35; });
         if (b.id) items.push({ y0: y0 - 2, y1: y + 2, id: b.id, kind: "item" });
         y += b.t === "item" && b.sub ? fs * .9 : fs * .25;
       }
@@ -42,12 +49,13 @@
       else if (b.t === "cut") { ops.push({ k: "cut", y: y + lh * .3 }); y += lh * 1.1; }
       else if (b.t === "bar") { ops.push({ k: "bar", y, h: fs * 3.4 }); if (b.id) items.push({ y0: y - 4, y1: y + fs * 3.4 + 4, id: b.id, kind: b.kind || "scan" }); y += fs * 3.4 + fs * .6; }
       else if (b.t === "photo") { const w = inner * (b.scale || .78), h = w * (b.ratio || 1); ops.push({ k: "photo", y, h, w, gamma: b.gamma, crop: b.crop, sharpen: b.sharpen }); y += h + fs * .4; }
-      else if (b.t === "link") { ops.push({ k: "text", s: b.s.toUpperCase(), x: pw / 2, y: y + fs, size: fs, align: "c", bold: true }); items.push({ y0: y0 - 2, y1: y + lh, id: b.id, kind: "item" }); y += lh; }
+      else if (b.t === "link") { ops.push({ k: "text", s: b.s.toUpperCase(), x: pw / 2, y: y + fs, size: fs, align: "c", bold: true, link: true }); items.push({ y0: y0 - 2, y1: y + lh, id: b.id, kind: "item", link: true }); y += lh; }
     }
     y += pad * .9;
     return { h: Math.ceil(y), ops, items, fs, pad, pw, photoBg: measure.photoBg };
   }
 
+  let linkInk = 0;   // how dark the last printed link came out
   function drawOps(T, L, top, S, seed, ink0 = 1, ink1 = 1, photo = null) {
     const inkC = document.createElement("canvas"); inkC.width = T.paper.width; inkC.height = Math.ceil(L.h * S);
     const g = inkC.getContext("2d"), rnd = seeded(seed), pw = L.pw, inkAt = (y) => Math.max(0, ink0 + (ink1 - ink0) * Math.min(1, Math.max(0, y / L.h)));
@@ -56,7 +64,8 @@
       if (o.k === "text") {
         g.font = `${o.bold === "semi" ? 650 : o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase(), adv = g.measureText("M").width;
         let x = o.align === "c" ? o.x - adv * s.length / 2 : o.x; const dens = .86 + rnd() * .14;
-        for (const ch of s) { g.globalAlpha = inkAt(o.y) * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true) g.fillText(ch, x + .45, o.y); x += adv; }
+        const ia = o.link ? Math.max(inkAt(o.y), L.linkFloor || 0) : inkAt(o.y); if (o.link) linkInk = ia;
+        for (const ch of s) { g.globalAlpha = ia * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true) g.fillText(ch, x + .45, o.y); x += adv; }
       } else if (o.k === "hr") { g.globalAlpha = .85 * inkAt(o.y); for (let x = L.pad; x < pw - L.pad; x += 7) g.fillRect(x, o.y, 4, 1.3); }
       else if (o.k === "cut") {   // - - - - - - ✂   the universal "cut here", scissors at the right facing left
         const a = .9 * inkAt(o.y), x0 = pw - L.pad, s = L.fs / 13; g.globalAlpha = a; g.lineWidth = 1.15 * s; g.lineCap = "round";
@@ -130,8 +139,7 @@
     if(vC>.01){ vec2 q=vec2(x,u)*.06; float e=.6; vec2 g=vec2(ridge(q+vec2(e,0.))-ridge(q-vec2(e,0.)), ridge(q+vec2(0.,e))-ridge(q-vec2(0.,e)));
       N=normalize(N+vec3(g*1.3*vC,0.)); }
     vec3 L=normalize(vec3(-.35,-.55,.76)); float d=max(dot(N,L),0.);
-    float edge=smoothstep(0.,1.2,x)*smoothstep(0.,1.2,uPW-x);
-    col*= .8+.26*d; col*=mix(1., .62, pow(abs(N.y), 1.6)); col*=mix(.9,1.,edge);
+    col*= .8+.26*d; col*=mix(1., .62, pow(abs(N.y), 1.6));
     gl_FragColor=vec4(col,1.); }`;
 
   // how long a receipt prints at a given width (the page uses it to make the receipt as big as still fits)
@@ -139,7 +147,7 @@
   window.PaperMeasure = (blocks, pw) => { mctx = mctx || document.createElement("canvas").getContext("2d"); return layoutBlocks(blocks, pw, 1, mctx).h; };
 
   window.PaperSim = function (o) {
-    const cv = o.canvas, gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
+    const cv = o.canvas, gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });   // edges blend cleanly into the page: no dark (or light) rim
     if (!gl) { console.warn("no webgl"); return null; }
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
     CAP = Math.floor(Math.min(7000, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 1.25) / ROW) * ROW;
@@ -178,6 +186,15 @@
       tears = [-1]; topTear = -1; order = new Map(); pieces(); Ucur = 0; Rt = Rv = 0; coil = null; Lt = Lj = Lv = 0; extraRoll = o.extraRoll ?? 320; Lmax = extraRoll; items = []; segSeed = 11; printing = false; hold = null; hoverItem = null; scanItem = null; scanPhase = 0;
       upload();
     }
+    // after a print only the freshly printed strip goes to the GPU, not the whole roll (which can be ~80MB on a sharp screen)
+    let seg = null;
+    function uploadRows(y, h) {
+      const w = T.paper.width, y0 = Math.max(0, Math.floor(y - 4 * S)), y1 = Math.min(T.paper.height, Math.ceil(y + h + 4 * S)), hh = y1 - y0; if (hh <= 0) return;
+      seg = seg || document.createElement("canvas"); seg.width = w; seg.height = hh;   // sized to the strip exactly
+      seg.getContext("2d").drawImage(T.paper, 0, y0, w, hh, 0, 0, w, hh);
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, gl.RGBA, gl.UNSIGNED_BYTE, seg);
+    }
     function upload() {
       gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, T.paper);
@@ -189,26 +206,46 @@
     // ink runs down as the machine prints; a print can pass its own ink level (e.g. to redraw after a resize)
     let ink = o.ink ?? 1; const inkPerPx = o.inkPerPx ?? 1 / 3600;
     api.ink = () => ink; api.setInk = (v) => ink = v;
-    api.print = function (blocks, { reveal = true, instant = false, inkFrom = null } = {}) {
-      measure.photoBg = o.photoBg; const L = layoutBlocks(blocks, pw, S, measure);
+    api.print = function (blocks, { reveal = true, instant = false, inkFrom = null, floor = .04, linkFloor = 0 } = {}) {
+      measure.photoBg = o.photoBg; const L = layoutBlocks(blocks, pw, S, measure); L.linkFloor = linkFloor;
       if (Ucur + L.h + 40 > CAP) return false;
       const top = CAP - Ucur - L.h; // canvas y (in px units) of this segment's top
-      const i0 = inkFrom ?? ink, i1 = Math.max(.04, i0 - L.h * inkPerPx); if (inkFrom == null) ink = i1;
-      drawOps(T, L, top, S, segSeed++, i0, i1, o.photo); upload();
-      lastU0 = Ucur; L.items.forEach((it) => items.push({ u0: Ucur + L.h - it.y1, u1: Ucur + L.h - it.y0, id: it.id, kind: it.kind }));
+      const i0 = inkFrom ?? ink, i1 = Math.max(Math.min(floor, i0), i0 - L.h * inkPerPx); if (inkFrom == null) ink = i1;
+      drawOps(T, L, top, S, segSeed++, i0, i1, o.photo); uploadRows(top * S, L.h * S);
+      lastU0 = Ucur; L.items.forEach((it) => items.push({ u0: Ucur + L.h - it.y1, u1: Ucur + L.h - it.y0, id: it.id, kind: it.kind, link: it.link }));
       Ucur += L.h; Lmax = Ucur + extraRoll;
       if (reveal) { Rt = 0; Lt = Ucur + 10; printing = true; if (instant) { Lj = Lv = Lt; settle(); } }
       return i0;
     };
     api.room = () => CAP - Ucur;
+    api.linkInk = () => linkInk;
+    // is any torn-off receipt still on screen (falling, or in the hand)?
+    api.falling = () => { for (let r = 0; r <= topTear; r++) { if (rowState[r] !== 1) continue; for (let c = 0; c < COLS; c += 4) if (P[(r * COLS + c) * 3 + 1] < H + 20) return true; } return false; };
+    // a very long receipt quietly lets go of the paper hanging far below the screen: nobody sees it, and the
+    // simulation (and any later fall) stays small however many times the button is pressed
+    function trimHidden() {
+      if (hold) return; let k = topTear; const far = Math.max(H + 300, H * 2.5);   // well past anything scrolling could bring back into view
+      for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1) break; let off = true; for (let c = 0; c < COLS; c++) if (P[(r * COLS + c) * 3 + 1] < far) { off = false; break; } if (!off) break; k = r; }
+      if (k - topTear < 20) return;
+      tears.push(k); topTear = k; pieces();
+      for (let c = 0; c < nC; c++) if (crmin[c] <= k && crmax[c] > k) cOff[c] = 1;
+      for (let r = 0; r <= k; r++) rowState[r] = 2;
+    }
     function settle() { for (let k = 0; k < 240; k++) step(1 / 60); }
 
+    // let go of a torn piece: it keeps its throw, minus the sharpest of the whip inside it
+    function calm(pc) { let mx = 0, my = 0, mz = 0, n = 0;
+      for (let r = 0; r <= topTear; r++) { if (rowState[r] !== 1 || pieceOf[r] !== pc) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; mx += P[i] - Ov[i]; my += P[i + 1] - Ov[i + 1]; mz += P[i + 2] - Ov[i + 2]; n++; } }
+      if (!n) return; mx /= n; my /= n; mz /= n; const sp = Math.hypot(mx, my), cap = 16, ret = .75; if (sp > cap) { mx *= cap / sp; my *= cap / sp; }
+      for (let r = 0; r <= topTear; r++) { if (rowState[r] !== 1 || pieceOf[r] !== pc) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3;
+        Ov[i] = P[i] - (mx + (P[i] - Ov[i] - mx) * ret); Ov[i + 1] = P[i + 1] - (my + (P[i + 1] - Ov[i + 1] - my) * ret); Ov[i + 2] = P[i + 2] - (mz + (P[i + 2] - Ov[i + 2] - mz) * ret); } } }
     function tearAt(k) {
       if (k <= topTear) return;
       tears.push(k); topTear = k; Rt = Rv = 0; coil = null; pieces();
       for (let c = 0; c < nC; c++) if (crmin[c] <= k && crmax[c] > k) cOff[c] = 1;
       // a little snap: the torn piece drops and twists
       for (let r = Math.max(0, k - 6); r <= k; r++) for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; Ov[i + 2] -= (c - 4) * .6; Ov[i + 1] -= 2; }
+      // a ripped receipt stays in the hand until it's pulled clear of the printer (see step)
       if (hold && Math.floor(hold.i / COLS) > k) hold = null;
       Ucur = Math.max(Ucur, (k + 1) * ROW + 6); Lt = Lj = Lv; Lmax = Ucur + extraRoll;
       sfx("tear"); o.onTear && o.onTear();
@@ -377,6 +414,8 @@
             P[i] = slotX - pw / 2 + c * cs; P[i + 1] = q[c * 2]; P[i + 2] = q[c * 2 + 1]; } }
         if (pinned) for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; Ov[i] = P[i]; Ov[i + 1] = P[i + 1]; Ov[i + 2] = P[i + 2]; P[i] = slotX - pw / 2 + c * cs; P[i + 1] = slotY - (u - Lv); P[i + 2] = 0; }
       }
+      // a fast rip used to whip the corner in your hand through the rest of the sheet: the hand can only drag a torn piece as fast as paper follows
+      const heldPiece = hold && ((hold.i / COLS) | 0) <= topTear ? pieceOf[(hold.i / COLS) | 0] : -1;
       // integrate free particles: gravity, damping, air resistance across the sheet, slight curl
       for (let r = 0; r < nRows; r++) {
         if (rowState[r] !== 1) continue;
@@ -384,6 +423,7 @@
         for (let c = 0; c < COLS; c++) {
           const p = r * COLS + c, i = p * 3;
           let vx = (P[i] - Ov[i]) * .978, vy = (P[i + 1] - Ov[i + 1]) * .978, vz = (P[i + 2] - Ov[i + 2]) * .978;
+
           const nx = Nm[i], ny = Nm[i + 1], nz = Nm[i + 2], vn = vx * nx + vy * ny + vz * nz;
           vx -= nx * vn * .16; vy -= ny * vn * .16; vz -= nz * vn * .16;
           Ov[i] = P[i]; Ov[i + 1] = P[i + 1]; Ov[i + 2] = P[i + 2];
@@ -391,7 +431,16 @@
           P[i] += vx; P[i + 1] += vy + gr; P[i + 2] += vz + off * off * 18 * dt * dt;
         }
       }
-      if (hold) { const i = hold.i * 3; P[i] += (hold.x - P[i]) * .55; P[i + 1] += (hold.y - P[i + 1]) * .55; P[i + 2] += (hold.z - P[i + 2]) * .3; }
+      // hanging paper can't be pushed up into itself: lifting it toward the printer gives way like a rubber band
+      // once the held point is a little over halfway up the paper above it
+      let ty = hold ? hold.y : 0;
+      if (hold && heldPiece < 0) { const hr = (hold.i / COLS) | 0, slack = Rv > .5 ? Math.max(0, Rv - bunchH(Rv)) : 0;
+        const yMin = slotY + Math.max(12, (Lv - hr * ROW - slack) * .7); if (ty < yMin) ty = yMin - (yMin - ty) * .12; }
+      const pull = (f, fz) => { const i = hold.i * 3; let dx = (hold.x - P[i]) * f, dy = (ty - P[i + 1]) * f;
+        { const l = Math.hypot(dx, dy), m = 14; if (l > m) { dx *= m / l; dy *= m / l; } }
+        if (heldPiece < 0 && dy < -3) dy = -3;   // hanging paper rises slower than it falls: a fast shove up can't crumple it   // and nothing in the hand moves faster than paper follows
+        P[i] += dx; P[i + 1] += dy; if (fz) P[i + 2] += (hold.z - P[i + 2]) * fz; };
+      if (hold) pull(.55, .3);
       for (let it = 0; it < 7; it++) {
         for (let k = 0; k < nC; k++) {
           if (cOff[k]) continue; const ra = rowState[crmin[k]], rb = rowState[crmax[k]];
@@ -403,7 +452,7 @@
           P[a] += dx * diff * wa; P[a + 1] += dy * diff * wa; P[a + 2] += dz * diff * wa;
           P[b] -= dx * diff * wb; P[b + 1] -= dy * diff * wb; P[b + 2] -= dz * diff * wb;
         }
-        if (hold) { const i = hold.i * 3; P[i] += (hold.x - P[i]) * .5; P[i + 1] += (hold.y - P[i + 1]) * .5; }
+        if (hold) pull(.5, 0);
         if (it === 3) collide(1.2);
       }
       collide(2.5);
@@ -416,6 +465,9 @@
           if (d > L) { const f = L / d, nx = P[b] + dx * f, ny = P[b + 1] + dy * f, nz = P[b + 2] + dz * f;
             Ov[a] += nx - P[a]; Ov[a + 1] += ny - P[a + 1]; Ov[a + 2] += nz - P[a + 2]; P[a] = nx; P[a + 1] = ny; P[a + 2] = nz; } } }
       collide();
+      // a torn receipt in the hand drops once it's pulled out past either side of the printer
+      if (hold && heldPiece >= 0) { const hx = P[hold.i * 3], edge = pw / 2 + 22;
+        if (hx < slotX - edge || hx > slotX + edge) { hold = null; calm(heldPiece); } }
       // pulling: straight down feeds more paper; at an angle against the tear bar it tears
       if (hold) {
         const r = (hold.i / COLS) | 0, c = hold.i % COLS;
@@ -576,10 +628,12 @@
       fingers.delete(e.pointerId);
       if (down && down.touch && (scanItem || hoverItem)) { clearTimeout(laserT); laserT = setTimeout(() => { if (!down) { scanItem = null; hoverItem = null; } }, scanItem ? 900 : 420); }
       if (down && !down.moved && down.h) { const it = itemAt(down.h); if (it) { o.onItem && o.onItem(it.id); } }
+      if (hold && ((hold.i / COLS) | 0) <= topTear) calm(pieceOf[(hold.i / COLS) | 0]);
       down = null; hold = null; document.body.style.cursor = "";
     });
     let raf, lastT = performance.now();
-    function frame(t) { const dt = Math.min(1 / 30, (t - lastT) / 1000); lastT = t; step(dt / 2); step(dt / 2); normals(); buildIndex(); sfxMotion(); draw(); raf = requestAnimationFrame(frame); }
+    let trimN = 0;
+    function frame(t) { const dt = Math.min(1 / 30, (t - lastT) / 1000); lastT = t; if (++trimN % 30 === 0) trimHidden(); step(dt / 2); step(dt / 2); normals(); buildIndex(); sfxMotion(); draw(); raf = requestAnimationFrame(frame); }
     api.start = (layout) => { cancelAnimationFrame(raf); build(layout); normals(); buildIndex(); lastT = performance.now(); raf = requestAnimationFrame(frame); };
     api.settleNow = () => { Lj = Lv = Lt; settle(); };
     api.blink = () => { blinkT = performance.now(); };
