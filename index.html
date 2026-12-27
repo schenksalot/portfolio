@@ -399,7 +399,7 @@
       const fs = Math.min(100 * (H - 2 * P) / w100i, Math.max(nMin, Math.min(96, (A - (pw + 2 * side - 3) - gap) / th)));   // never taller than the screen
       const m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = m.aA;
       // spare width is shared evenly between the left margin, the gap and the right margin
-      const body = pw + side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - gap) / 2)), inkL = edge + 1;
+      const body = pw + 2 * side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - gap) / 2)), inkL = edge + 1;
       const prR = Math.min(W - P, W - edge - body / 2 + pw / 2 + side);   // the printer's right edge; the controls line up with it
       // and they never reach the name
       bs = Math.max(.45, Math.min(bs, (prR - (inkL + inkW) - (tiny ? 10 : 16)) / barW));
@@ -414,8 +414,8 @@
       // name, the gap between name and printer, and the margin right of the printer all match (never less than P at the
       // edges, never less than 30px between). Say hi sits on the name's left edge.
       const fs = fMid, m = inkCtx(fs), inkTop = (fs * .95 - (m.fA + m.fD)) / 2 + m.fA - m.aA, inkW = fs * .95 + m.aA;
-      // the printer overhangs the paper by `side` on each side: balance on a width halfway between the two
-      const body = pw + side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - 30) / 2));
+      // spacing is measured from the printer's edges (it overhangs the paper by `side` on each side)
+      const body = pw + 2 * side, free = W - inkW - body, edge = Math.max(P, Math.min(free / 3, (free - 30) / 2));
       slotX = Math.min(W - P - side - pw / 2, W - edge - body / 2);
       nameEl.style.fontSize = fs + "px"; nameEl.style.transform = `translate(${edge + 1 - inkTop}px, ${H - P}px) rotate(-90deg)`;
       say.style.left = edge + "px";
