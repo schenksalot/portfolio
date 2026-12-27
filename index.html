@@ -454,7 +454,10 @@
 
   // light runs along the tear blade, like a knife edge catching it
   function glint() { if (RM.matches) return; const g = pr.querySelector(".glint"); if (!g || !geo) return;
+    g.getAnimations().forEach((a) => a.cancel());
     g.animate([{ transform: `translateX(${geo.pw + 2 * geo.side + 120}px)`, opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { transform: "translateX(0)", opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.4,0,.3,1)" }); }
+  // clicking the printer anywhere but the print button replays the glint
+  pr.addEventListener("click", (e) => { if (!e.target.closest("#btn")) glint(); });
   function drawPrinter() {
     const { pw, side, slotX } = geo; pr.innerHTML = printerSVG(pw, side, printerState);
     pr.style.left = (slotX - (pw + side * 2) / 2) + "px"; pr.style.top = geo.top + "px";
