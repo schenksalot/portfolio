@@ -14,10 +14,10 @@
 <meta property="og:url" content="https://schenksalot.com/">
 <meta property="og:title" content="Alex Schenk · sees problems sideways">
 <meta property="og:description" content="A strategy portfolio, printed on a receipt.">
-<meta property="og:image" content="https://schenksalot.com/assets/og.jpg">
+<meta property="og:image" content="https://schenksalot.com/assets/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Alex Schenk in big green dot-matrix letters beside a receipt printer printing a receipt of ideas.">
+<meta property="og:image:alt" content="Alex Schenk in big green dot-matrix letters turned sideways, beside a receipt printer printing a receipt of ideas.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/Array/Fonts/WEB/fonts/Array-BoldWide.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Geist_Mono/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -470,8 +470,18 @@
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
       if (!keep) { keep = new Audio(silentWav()); keep.loop = true; keep.setAttribute("playsinline", ""); keep.setAttribute("x-webkit-airplay", "deny"); }
       const pl = keep.play(); if (pl) pl.catch(() => {});
+      nowPlaying();
       if (ctx) { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); }
     }
+    // the silent <audio> makes iPhone show a "now playing" card on the lock screen: give it sharp artwork and a
+    // proper title, and pause it whenever the page is hidden (nothing plays then anyway), resuming on return
+    function nowPlaying() {
+      if (!("mediaSession" in navigator) || !window.MediaMetadata || navigator.mediaSession.metadata) return;
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: "Alex Schenk", artist: "schenksalot.com",
+        artwork: [192, 512, 1024].map((n) => ({ src: new URL(`assets/icon-${n}.png?v=36`, location.href).href, sizes: `${n}x${n}`, type: "image/png" })) }); } catch (e) {}
+    }
+    document.addEventListener("visibilitychange", () => { if (!keep) return;
+      if (document.hidden) keep.pause(); else if (on) { const pl = keep.play(); if (pl) pl.catch(() => {}); } });
     function init() {
       if (ctx) return; ctx = new (window.AudioContext || window.webkitAudioContext)();
       out = ctx.createGain(); out.gain.value = .9; out.connect(ctx.destination);
