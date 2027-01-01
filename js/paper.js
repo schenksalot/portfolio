@@ -191,8 +191,7 @@
     const measure = document.createElement("canvas").getContext("2d");
 
     let S, T, pw, slotX, slotY, W, H, dpr;
-    // on a phone the paper is drawn past the top and bottom of the page too, so a long receipt carries on behind Safari's
-    // translucent bars (the search bar, the strip under the island) right to the screen's edges instead of stopping short
+    // on a phone the paper is drawn past the bottom of the visible area too, so a long receipt carries on behind Safari's search bar
     let extT = 0, extB = 0;
     let vk, N, P, Ov, Nm, Cr, Pin, rowState, nRows, ci, cj, crest, ck, crmin, crmax, cOff, nC;
     let Rt = 0, Rv = 0, coil = null, bottomU = 0, strain = 0;
@@ -201,8 +200,11 @@
 
     function build(layout) {
       ({ slotX, slotY, pw } = layout); W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
-      const coarse = matchMedia("(pointer: coarse)").matches; extT = coarse ? 90 : 0; extB = coarse ? 160 : 0;
-      cv.width = W * dpr; cv.height = (H + extT + extB) * dpr; cv.style.width = W + "px"; cv.style.height = H + extT + extB + "px"; cv.style.top = -extT + "px"; cv.style.bottom = "auto";
+      // reach the screen's real bottom edge: 100lvh is the height with Safari's bars tucked away, so the receipt keeps going under the search bar
+      const probe = document.createElement("div"); probe.style.cssText = "position:absolute;top:0;left:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none";
+      document.body.appendChild(probe); const lvh = probe.offsetHeight; probe.remove();
+      extT = 0; extB = Math.max(0, Math.min(400, (lvh || H) - H));
+      cv.width = W * dpr; cv.height = (H + extB) * dpr; cv.style.width = W + "px"; cv.style.height = H + extB + "px";
       S = Math.min(dpr > 1 ? 2 : 1.6, maxTex / CAP); T = makeTexture(pw, S);
       nRows = CAP / ROW + 1; N = nRows * COLS; if (cNext.length < N) cNext = new Int32Array(N);
       P = new Float32Array(N * 3); Ov = new Float32Array(N * 3); Nm = new Float32Array(N * 3); Cr = new Float32Array(N); rowState = new Uint8Array(nRows);
