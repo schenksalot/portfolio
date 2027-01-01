@@ -119,12 +119,12 @@
 
   // ---------- WebGL ----------
   const VS = () => `attribute vec3 aP; attribute vec3 aN; attribute vec2 aXU; attribute float aC;
-  uniform vec2 uRes; uniform float uMode; uniform vec2 uSh; uniform vec2 uJ;
+  uniform vec2 uRes; uniform vec2 uExt; uniform float uMode; uniform vec2 uSh; uniform vec2 uJ;
   varying vec2 vXU; varying vec3 vN; varying float vC;
   void main(){ vec3 p=aP; float pz=p.z; if(uMode>.5){ float d=p.z-(${WALL.toFixed(1)}); p.xy+=uSh*d+uJ; p.z=${WALL.toFixed(1)}; }
     // the shadow is scaled as the paper is (not shrunk toward the screen's middle as if on a far wall), so it peeks out on every side
     float s=${F.toFixed(1)}/(${F.toFixed(1)}-pz); vec2 c=uRes*.5; vec2 q=c+(p.xy-c)*s;
-    gl_Position=vec4(q.x/uRes.x*2.-1., 1.-q.y/uRes.y*2., -p.z/4000., 1.); vXU=aXU; vN=aN; vC=aC; }`;
+    gl_Position=vec4(q.x/uRes.x*2.-1., 1.-(q.y+uExt.x)/(uRes.y+uExt.x+uExt.y)*2., -p.z/4000., 1.); vXU=aXU; vN=aN; vC=aC; }`;
   const FS = () => `precision highp float; uniform sampler2D uT; uniform float uMode, uA, uPW; uniform float uE[16]; uniform int uNE;
   uniform vec3 uHov; uniform vec4 uScan; varying vec2 vXU; varying vec3 vN; varying float vC;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -174,13 +174,13 @@
     CAP = Math.floor(Math.min(7000, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 1.25) / ROW) * ROW;
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS())); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS())); gl.linkProgram(pr); gl.useProgram(pr);
     const loc = (n) => gl.getUniformLocation(pr, n), att = (n) => gl.getAttribLocation(pr, n);
-    const U = { res: loc("uRes"), mode: loc("uMode"), sh: loc("uSh"), j: loc("uJ"), a: loc("uA"), pw: loc("uPW"), e: loc("uE"), ne: loc("uNE"), hov: loc("uHov"), scan: loc("uScan"), t: loc("uT") };
+    const U = { res: loc("uRes"), ext: loc("uExt"), mode: loc("uMode"), sh: loc("uSh"), j: loc("uJ"), a: loc("uA"), pw: loc("uPW"), e: loc("uE"), ne: loc("uNE"), hov: loc("uHov"), scan: loc("uScan"), t: loc("uT") };
     const bp = gl.createProgram(); gl.attachShader(bp, sh(gl.VERTEX_SHADER, BVS)); gl.attachShader(bp, sh(gl.FRAGMENT_SHADER, BFS)); gl.linkProgram(bp);
     const BU = { s: gl.getUniformLocation(bp, "uS"), d: gl.getUniformLocation(bp, "uD"), a: gl.getUniformLocation(bp, "uA"), m: gl.getUniformLocation(bp, "uM") }, aQ = gl.getAttribLocation(bp, "aQ");
     const bQ = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bQ); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const shT = [gl.createTexture(), gl.createTexture()], shF = [gl.createFramebuffer(), gl.createFramebuffer()]; let shW = 0, shH = 0;
     const SQ = 4;   // the shadow is worked out at a quarter of the screen's size: it's all blur, so nobody can tell, and it's cheap
-    function shadowTargets() { const w = Math.max(1, Math.ceil(W / SQ)), h = Math.max(1, Math.ceil(H / SQ)); if (w === shW && h === shH) return; shW = w; shH = h; gl.activeTexture(gl.TEXTURE1);
+    function shadowTargets() { const w = Math.max(1, Math.ceil(W / SQ)), h = Math.max(1, Math.ceil((H + extT + extB) / SQ)); if (w === shW && h === shH) return; shW = w; shH = h; gl.activeTexture(gl.TEXTURE1);
       for (let k = 0; k < 2; k++) { gl.bindTexture(gl.TEXTURE_2D, shT[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -191,6 +191,9 @@
     const measure = document.createElement("canvas").getContext("2d");
 
     let S, T, pw, slotX, slotY, W, H, dpr;
+    // on a phone the paper is drawn past the top and bottom of the page too, so a long receipt carries on behind Safari's
+    // translucent bars (the search bar, the strip under the island) right to the screen's edges instead of stopping short
+    let extT = 0, extB = 0;
     let vk, N, P, Ov, Nm, Cr, Pin, rowState, nRows, ci, cj, crest, ck, crmin, crmax, cOff, nC;
     let Rt = 0, Rv = 0, coil = null, bottomU = 0, strain = 0;
     let blinkT = -1e9, laser = 0, laserU = 0, scanU = 0, motion = 0, hint = null, lastU0 = 0; let tears, topTear, Ucur, Lt, Lj, Lv, Lmax, extraRoll, items, segSeed, printing, hold, hoverItem, scanItem, scanPhase, idx, idxLen, sx, sy;
@@ -198,7 +201,8 @@
 
     function build(layout) {
       ({ slotX, slotY, pw } = layout); W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
-      cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+      const coarse = matchMedia("(pointer: coarse)").matches; extT = coarse ? 90 : 0; extB = coarse ? 160 : 0;
+      cv.width = W * dpr; cv.height = (H + extT + extB) * dpr; cv.style.width = W + "px"; cv.style.height = H + extT + extB + "px"; cv.style.top = -extT + "px"; cv.style.bottom = "auto";
       S = Math.min(dpr > 1 ? 2 : 1.6, maxTex / CAP); T = makeTexture(pw, S);
       nRows = CAP / ROW + 1; N = nRows * COLS; if (cNext.length < N) cNext = new Int32Array(N);
       P = new Float32Array(N * 3); Ov = new Float32Array(N * 3); Nm = new Float32Array(N * 3); Cr = new Float32Array(N); rowState = new Uint8Array(nRows);
@@ -557,7 +561,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferData(gl.ARRAY_BUFFER, Cr, gl.DYNAMIC_DRAW);
       bindMesh();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx.subarray(0, idxLen), gl.DYNAMIC_DRAW);
-      gl.uniform2f(U.res, W, H); gl.uniform1f(U.pw, pw);
+      gl.uniform2f(U.res, W, H); gl.uniform2f(U.ext, extT, extB); gl.uniform1f(U.pw, pw);
       const E = new Float32Array(16); tears.slice(-8).forEach((k, n) => { E[n * 2] = k * ROW; E[n * 2 + 1] = (k + 1) * ROW; }); if (tears[0] === -1 && tears.length <= 8) { E[0] = -1e4; E[1] = 0; }
       gl.uniform1fv(U.e, E); gl.uniform1i(U.ne, Math.min(8, tears.length));
       // a hint (touch screens): each tappable line pulses in turn, then the laser sweeps the barcode once
