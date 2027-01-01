@@ -203,7 +203,9 @@
       // reach the screen's real bottom edge: 100lvh is the height with Safari's bars tucked away, so the receipt keeps going under the search bar
       const probe = document.createElement("div"); probe.style.cssText = "position:absolute;top:0;left:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none";
       document.body.appendChild(probe); const lvh = probe.offsetHeight; probe.remove();
-      extT = 0; extB = Math.max(0, Math.min(400, (lvh || H) - H));
+      // Safari's 100lvh still stops a little short of the glass, so on phones it also goes to the screen's own height (plus a margin)
+      const coarse = matchMedia("(pointer: coarse)").matches, sLong = Math.max(screen.width, screen.height), sShort = Math.min(screen.width, screen.height);
+      extT = 0; extB = Math.max(0, Math.min(600, Math.max((lvh || H) - H, coarse ? (W > H ? sShort : sLong) - H + 40 : 0)));
       cv.width = W * dpr; cv.height = (H + extB) * dpr; cv.style.width = W + "px"; cv.style.height = H + extB + "px";
       S = Math.min(dpr > 1 ? 2 : 1.6, maxTex / CAP); T = makeTexture(pw, S);
       nRows = CAP / ROW + 1; N = nRows * COLS; if (cNext.length < N) cNext = new Int32Array(N);

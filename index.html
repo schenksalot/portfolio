@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alex Schenk · sees problems sideways</title>
 <meta name="description" content="Alex Schenk sees problems sideways. A strategy portfolio: a law firm campaign, a Wikipedia brand brief, and six years building a band from nothing.">
 <link rel="canonical" href="https://schenksalot.com/">
@@ -34,7 +34,7 @@
   /* --green is the accent (blue in dark mode);  --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
   .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overscroll-behavior: none; }
-  html { height: 100lvh; }   /* the page reaches the screen's bottom edge even under Safari's search bar, so iPhones draw the receipt there too (it's pinned to the top, below) */   /* no overflow clip: on iPhones it would cut the receipt off at Safari's search bar; nothing in the page overflows, so it still can't scroll */
+  html { height: 100lvh; touch-action: pinch-zoom; }   /* the page reaches the screen's bottom edge even under Safari's search bar, so iPhones draw the receipt there too (it's pinned to the top, below) */   /* no overflow clip: on iPhones it would cut the receipt off at Safari's search bar; nothing in the page overflows, so it still can't scroll */
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: pinch-zoom;   /* one finger is the paper's; two fingers zoom */ user-select: none; -webkit-user-select: none; }
   #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
   #paper { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; }   /* in the page, not fixed: iPhone Safari trims fixed things at the search bar. The page never scrolls, so it stays put */
@@ -46,6 +46,8 @@
   #btn:active .capShadow { opacity: .2; }
   .blink { animation: blink 2.8s steps(1, end) infinite; }
   @keyframes blink { 0%, 64% { opacity: 1; } 65%, 72% { opacity: .2; } 73%, 80% { opacity: 1; } 81%, 88% { opacity: .2; } 89% { opacity: 1; } }
+  .bar:not(.placed) { visibility: hidden; opacity: 0; }   /* hidden until the layout has put them in their place, then they fade in there */
+  .bar { transition: opacity .6s ease; }
   .bar { position: fixed; left: 18px; top: 16px; z-index: 1; display: flex; gap: 16px; align-items: center; font: 13px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
   .bar .sayhi { all: unset; color: var(--gtext); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; }
   .bar .sayhi:focus-visible, .keys a:focus-visible, .keys button:focus-visible, .credits summary:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; border-radius: 2px; }
@@ -70,13 +72,13 @@
   .sw[aria-pressed="true"] .a { opacity: 0; transform: rotate(60deg) scale(.6); }
   .sw[aria-pressed="true"] .b { opacity: 1; transform: none; }
   .sw:hover .knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
-  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; font: 12px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; margin-bottom: env(safe-area-inset-bottom, 0px); font: 12px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
   /* panels (say hi, camera roll): on wide screens they sit in the open space above the name; on narrow screens they take the whole screen */
   .pane { position: fixed; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .35s; overflow: auto; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; box-sizing: border-box; }
   .pane::-webkit-scrollbar { display: none; }
   .pane { visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
   .pane.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s; }
-  .pane.full { inset: 0; z-index: 20; background: var(--bg); padding: var(--P); align-items: center; }
+  .pane.full { inset: 0; z-index: 20; background: var(--bg); padding: calc(var(--P) + env(safe-area-inset-top, 0px)) calc(var(--P) + env(safe-area-inset-right, 0px)) calc(var(--P) + env(safe-area-inset-bottom, 0px)) calc(var(--P) + env(safe-area-inset-left, 0px)); align-items: center; }
   .pane.full > .in { width: min(560px, 100%); margin: auto 0; padding: 32px 0; }
   .pane.region > .in { width: min(620px, 100%); flex: 1; display: flex; flex-direction: column; }
   .hd { display: flex; align-items: center; gap: 12px; margin: 0 0 .45em; }
@@ -118,10 +120,10 @@
   .case { visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
   .case:focus { outline: none; }
   .case.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .4s; }
-  .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: var(--P) var(--P) 22px; background: linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
+  .cnav { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: calc(var(--P) + env(safe-area-inset-top, 0px)) calc(var(--P) + env(safe-area-inset-right, 0px)) 22px calc(var(--P) + env(safe-area-inset-left, 0px)); background: linear-gradient(var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
   .cnav button { all: unset; pointer-events: auto; visibility: inherit; cursor: pointer; font: 12px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--gtext); padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; }
   .cnav button:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; }
-  .cbody { padding: 3vh var(--P) 20vh; max-width: 1180px; margin: 0 auto; box-sizing: border-box; color: var(--ink); }
+  .cbody { padding: 3vh calc(var(--P) + env(safe-area-inset-right, 0px)) 20vh calc(var(--P) + env(safe-area-inset-left, 0px)); max-width: 1180px; margin: 0 auto; box-sizing: border-box; color: var(--ink); }
   .kick { font: 12px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
   .cbody h1 { font: 400 clamp(46px, 10vw, 150px)/.9 "Array"; color: var(--green); margin: .3em 0 .35em; max-width: 9em; }
   .kernel { font: 600 clamp(26px, 3.6vw, 50px)/1.1 "Switzer"; letter-spacing: -.025em; max-width: 17em; margin: 0; }
@@ -143,7 +145,7 @@
   .dirs li { font: 500 clamp(20px, 2.2vw, 28px)/1.3 "Switzer"; color: var(--ink); padding: 14px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
   .dirs li span { display: block; font: 16px/1.5 "Switzer"; color: var(--sub); margin-top: 4px; }
   /* keyboard and screen-reader route through the receipt: hidden until it has focus */
-  .keys { position: fixed; z-index: 25; right: var(--P, 18px); bottom: var(--P, 18px); width: min(300px, calc(100vw - 36px)); background: #f7f6f1; color: #151515; padding: 16px 18px; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font: 12px/1.5 "Geist Mono", "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+  .keys { position: fixed; z-index: 25; right: calc(var(--P, 18px) + env(safe-area-inset-right, 0px)); bottom: calc(var(--P, 18px) + env(safe-area-inset-bottom, 0px)); width: min(300px, calc(100vw - 36px)); background: #f7f6f1; color: #151515; padding: 16px 18px; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font: 12px/1.5 "Geist Mono", "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
   .keys:not(:focus-within) { position: absolute !important; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .keys h2 { font: 700 13px/1.3 "Geist Mono", monospace; margin: 0 0 8px; }
   .keys ul { list-style: none; margin: 0; padding: 0; }
@@ -228,7 +230,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20270123"></script>
+<script src="js/paper.js?v=20270124"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -386,9 +388,13 @@
   let chars = [], printerState = "ready", geo = null;
   const inkCtx = (fs) => { const c = (inkCtx.c ||= document.createElement("canvas").getContext("2d")); c.font = `${fs}px Array`;
     const t = c.measureText("AlexSchenk"); return { aA: t.actualBoundingBoxAscent, fA: t.fontBoundingBoxAscent, fD: t.fontBoundingBoxDescent }; };
+  // the screen's safe area: with viewport-fit=cover the page runs under the camera cutout and the home bar, so the layout keeps clear of them
+  const saProbe = document.createElement("div"); saProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+  document.body.appendChild(saProbe);
+  const safe = () => { const c = getComputedStyle(saProbe); return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 }; };
   function layout() {
     // narrower than a phone, the edges tighten so the receipt keeps as much width as it can
-    const W = innerWidth, H = innerHeight, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
+    const SA = safe(), W = innerWidth - SA.l - SA.r, H = innerHeight - SA.t - SA.b, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
     const say = document.getElementById("bar"); say.style.transform = "none";
     PaperTextRef(W > H && H < 500 && W >= 560 ? 300 : 0);   // phone on its side: portrait-phone-sized type on a wider roll
     say.classList.add("col"); const colW = say.offsetWidth, colH = say.offsetHeight; say.classList.remove("col");   // the two-row form
@@ -474,7 +480,16 @@
     }
     chars = splitChars(nameEl); chars.forEach((c) => c.setAttribute("aria-hidden", "true"));   // the h1's aria-label reads the name once, not letter by letter
     // if the printer would crowd "say hi", it drops just below it
-    const sb = say.getBoundingClientRect(), top = !narrow && mode !== "land" && slotX - pw / 2 - side < sb.right + 14 ? P + sb.height + 16 : P;
+    const sb = say.getBoundingClientRect(); let top = !narrow && mode !== "land" && slotX - pw / 2 - side < sb.right + 14 ? P + sb.height + 16 : P;
+    // everything above was laid out inside the safe area; move it into place on the screen
+    if (SA.l || SA.t || SA.r || SA.b) {
+      nameEl.style.transform = `translate(${SA.l}px, ${SA.t}px) ` + nameEl.style.transform;
+      const st = say.style;
+      if (st.left && st.left !== "auto") st.left = parseFloat(st.left) + SA.l + "px"; else if (st.right && st.right !== "auto") st.right = parseFloat(st.right) + SA.r + "px";
+      if (st.top && st.top !== "auto") st.top = parseFloat(st.top) + SA.t + "px"; else if (st.bottom && st.bottom !== "auto") st.bottom = parseFloat(st.bottom) + SA.b + "px";
+      slotX += SA.l; top += SA.t;
+    }
+    say.classList.add("placed");
     geo = { pw, side, slotX, top, P, region };
     placePanes();
     drawPrinter();
