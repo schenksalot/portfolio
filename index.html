@@ -70,7 +70,7 @@
   .sw[aria-pressed="true"] .b { opacity: 1; transform: none; }
   .sw:hover .knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 20%, transparent); }
   .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; font: 12px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
-  /* panels (say hi, extras): on wide screens they sit in the open space above the name; on narrow screens they take the whole screen */
+  /* panels (say hi, camera roll): on wide screens they sit in the open space above the name; on narrow screens they take the whole screen */
   .pane { position: fixed; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .35s; overflow: auto; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; box-sizing: border-box; }
   .pane::-webkit-scrollbar { display: none; }
   .pane { visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
@@ -100,6 +100,17 @@
   .tiles { list-style: none; padding: 0; margin: .4em 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .ph, .tiles li { border-radius: 6px; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ink) 7%, var(--bg)) 0 8px, color-mix(in srgb, var(--ink) 2%, var(--bg)) 8px 16px); display: grid; place-items: end start; padding: 12px; box-sizing: border-box; font: 11px "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--sub); }
   .tiles li { aspect-ratio: 1; }
+  /* the junk drawer: photos and looping videos laid out in full rows, big ones and small ones packed together */
+  .pane.full#exOv > .in { width: min(1180px, 100%); }
+  .drawer { position: relative; margin-top: .6em; }
+  .drawer .it { position: absolute; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--bg)); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .drawer .it > img, .drawer .it > video, .drawer .it > .ph { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+  /* the label: the picture dims just enough to read it */
+  .drawer .cap { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; background: rgba(0, 0, 0, .58); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+  .drawer .cap span { font: 500 clamp(15px, 1.5vw, 18px)/1.3 "Switzer"; color: #fff; max-width: 18em; }
+  .drawer .it.on .cap { opacity: 1; }
+  .drawer .it:focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--gtext); }
+  @media (max-width: 560px) { .drawer .cap { padding: 10px; } .drawer .cap span { font-size: 14px; } }
 
   /* case studies: their own full-screen place, scrolled like a page */
   .case { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none; transition: opacity .4s; user-select: text; -webkit-user-select: text; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
@@ -167,14 +178,14 @@
     <h2>Alex Schenk</h2>
     <p class="sr-only">Sees problems sideways. On screen, a receipt printer prints this list; with a keyboard or screen reader, use these links instead.</p>
     <ul>
-      <li><button data-case="0">Divorce isn't D.I.Y. · law firm campaign, +24%</button></li>
-      <li><button data-case="1">Wikipedia · brand strategy brief</button></li>
-      <li><button data-case="2">Phrases · six years of a band, 400K streams</button></li>
+      <li><button data-case="0">Divorce isn't D.I.Y. · law firm campaign, +12%</button></li>
+      <li><button data-case="1">Phrases · six years of a band, 400K streams</button></li>
+      <li><button data-case="2">Wikipedia · brand strategy brief</button></li>
     </ul><hr>
     <ul>
       <li><button id="kAbout">Print the about receipt</button></li>
       <li><button id="kHi" aria-haspopup="dialog">Say hi</button></li>
-      <li><button id="kEx" aria-haspopup="dialog">Extras</button></li>
+      <li><button id="kEx" aria-haspopup="dialog">Camera roll</button></li>
       <li><a href="https://www.linkedin.com/in/charlesalexanderschenk/" target="_blank" rel="noopener">LinkedIn<span class="sr-only"> (opens in a new tab)</span></a></li>
       <li><a href="https://www.instagram.com/schenksalot/" target="_blank" rel="noopener">Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
       <li><a href="assets/docs/alex-schenk-resume.pdf?v=20261225" target="_blank" rel="noopener">Resume (PDF)<span class="sr-only"> (opens in a new tab)</span></a></li>
@@ -194,9 +205,8 @@
         </div>
     </div></div>
   <div class="pane" id="exOv" role="dialog" aria-labelledby="exH"><div class="in">
-      <div class="hd"><h2 id="exH">Extras</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
-      <p>The messy drawer. Photographs, paintings, doodles, music and design that don't fit anywhere else.</p>
-      <ul class="tiles"><li>Photographs</li><li>Paintings</li><li>Doodles</li><li>Music</li><li>Design</li></ul>
+      <div class="hd"><h2 id="exH">Camera Roll</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      <div class="drawer" id="drawer"></div>
       <details class="credits"><summary>Sound credits</summary>
         <p>Receipt printing, paper rustling, thin paper rip and ticket machine recordings are public domain (CC0) from Freesound: <a href="https://freesound.org/s/461879/" target="_blank" rel="noopener">15FPanska_KristynaHaupt</a>, <a href="https://freesound.org/s/653953/" target="_blank" rel="noopener">12beesinatrenchcoat</a>, <a href="https://freesound.org/s/723881/" target="_blank" rel="noopener">matucha</a>, <a href="https://freesound.org/s/772976/" target="_blank" rel="noopener">Licorne_En_Fer</a>.</p>
         <p>“<a href="https://freesound.org/s/706516/" target="_blank" rel="noopener">Crumpling paper 019</a>” by tosha73, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, trimmed and level-matched.</p>
@@ -216,7 +226,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20270105g"></script>
+<script src="js/paper.js?v=20270106"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -233,14 +243,14 @@
     { t: "big", s: "ALEX SCHENK", id: "name" },
     { t: "c", s: "sees problems sideways" },
     { t: "hr" },
-    { t: "c", s: "— ideas —" },
+    { t: "c", s: "— projects —" },
     { t: "gap", h: 4 },
-    { t: "item", l: "Divorce isn't D.I.Y.", r: "+24%", note: "The cheap option cost more.", sub: "law firm campaign · 2026", id: "p0", bold: "semi" },
-    { t: "item", l: "Wikipedia (spec)", r: "1 brief", note: "An answer is only the beginning.", sub: "brand strategy · 2026", id: "p1", bold: "semi" },
-    { t: "item", l: "Phrases (the band)", r: "400K", note: "Opposing forces make the best ideas.", sub: "six years of a band · 2019–now", id: "p2", bold: "semi" },
+    { t: "item", l: "Divorce isn't D.I.Y.", r: "↗", rb: true, note: "The cheap option costs more.", sub: "law firm campaign · 2025–2026", id: "p0", bold: "semi" },
+    { t: "item", l: "Phrases The Band", r: "↗", rb: true, note: "Creativity doesn't happen in a vacuum.", sub: "Building a b(r)and · 2019–now", id: "p1", bold: "semi" },
+    { t: "item", l: "Wikipedia (spec)", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "brand strategy · 2026", id: "p2", bold: "semi" },
     { t: "hr" },
-    { t: "row", l: "subtotal", r: "creativity" },
-    { t: "row", l: "total", r: "hire me", bold: true },
+    { t: "row", l: "subtotal", r: "numbers + people" },
+    { t: "row", l: "total", r: "strategy", bold: true },
     { t: "bar", id: "scan", kind: "scan" },
     { t: "c", s: "no returns." },
   ];
@@ -250,8 +260,9 @@
     { t: "big", s: "ABOUT ALEX" },
     { t: "photo", crop: [.2, .02, .6, .8], ratio: (.8 * 596) / (.6 * 800), scale: .68, gamma: .6 },
     { t: "hr" },
-    { t: "wrap", s: "Finance taught me numbers. A band taught me audiences. EMT shifts and ski patrol taught me to stay calm when it counts. Lifeguarding taught me to watch everything at once. A law firm taught me to make a dry thing land." },
-    { t: "wrap", s: "I see problems sideways because I've stood in a lot of different places. Perspective is everything." },
+    { t: "wrap", s: "Half the time my head's in the clouds. The other half, it's in the details." },
+    { t: "wrap", s: "I've been an analyst at a bank. I've been an EMT, a ski patroller, and an ocean lifeguard. For the past six years, I've been making music in a band. And now I'm a content strategist at a law firm." },
+    { t: "wrap", s: "All that makes for a confusing LinkedIn and an interesting perspective." },
     { t: "hr" },
     { t: "item", l: "LinkedIn", r: "↗", id: "l:LinkedIn" },
     { t: "item", l: "Instagram", r: "↗", id: "l:Instagram" },
@@ -265,13 +276,13 @@
     { t: "big", s: head },
     { t: "c", s: sub },
     { t: "hr" },
-    { t: "link", s: "→ view extras ←", id: "ex" },
+    { t: "link", s: "→ camera roll ←", id: "ex" },
     { t: "link", s: "→ say hi ←", id: "say" },
   ];
   const OUT = outReceipt("OUT OF INK", "refill it by clicking below.");
   // printing on anyway: a new headline each time (the ink is gone before they run out), signed underneath
   const STILL_H = ["STILL OUT OF INK", "STILL NO INK", "STILL OUT", "NOPE. STILL OUT", "INK: STILL 0%", "OUT. STILL."];
-  const SIGNED = "website designed by Alex Schenk in 2026";
+  const SIGNED = "website designed by Alex Schenk";
 
   // ------------------------------------------------------------------ the dispenser
   function printerSVG(pw, side, state) {
@@ -597,7 +608,7 @@
     if (out) {
       // the notice keeps coming back, fainter each time, until the head prints nothing at all
       // once the notice has faded away entirely, only the two ways out still print (they never fade past readable)
-      if (outInk <= .015) { blocks = [{ t: "cut" }, { t: "link", s: "→ view extras ←", id: "ex" }, { t: "link", s: "→ say hi ←", id: "say" }]; opts = { inkFrom: 0, floor: 0, linkFloor: linkMin }; }
+      if (outInk <= .015) { blocks = [{ t: "cut" }, { t: "link", s: "→ camera roll ←", id: "ex" }, { t: "link", s: "→ say hi ←", id: "say" }]; opts = { inkFrom: 0, floor: 0, linkFloor: linkMin }; }
       else { blocks = outReceipt(STILL_H[stillN % 6], SIGNED); stillN++;
         opts = { inkFrom: outInk, floor: 0, linkFloor: linkMin }; outInk = Math.max(0, outInk * .72 - .01); }
     } else if (sim.ink() < .26) { blocks = OUT; opts = { inkFrom: .34, floor: 0 }; out = true; outInk = .22; printerState = "out"; drawPrinter(); sim.setInk(0); }
@@ -616,7 +627,7 @@
     if (blocks === OUT) linkMin = sim.linkInk();
     last = { blocks, i0, floor: opts.floor, linkFloor: opts.linkFloor };
   }
-  // closing extras or say hi while the printer is dry tops the ink back up, and it prints the ideas again
+  // closing the camera roll or say hi while the printer is dry tops the ink back up, and it prints the ideas again
   function refill() {
     if (!out || !sim) return; out = false; stillN = 0; sim.setInk(1); printerState = "ready"; drawPrinter();
     const go = () => { if (sim.state().printing) return setTimeout(go, 200); seq = 1; Sound.note(5); printNext("refill"); };
@@ -625,7 +636,7 @@
 
   function reboot(blocks, ink, instant, floor, linkFloor) { sim.start(layout()); sim.print(blocks, { inkFrom: ink, instant, floor, linkFloor }); }
 
-  // ------------------------------------------------------------------ panels: say hi + extras
+  // ------------------------------------------------------------------ panels: say hi + camera roll
   const msgOv = document.getElementById("msgOv"), exOv = document.getElementById("exOv"), panes = [msgOv, exOv];
   function placePanes() {
     const r = geo && geo.region;
@@ -673,8 +684,8 @@
 
   // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
   const CASES = [
-    { name: "Divorce isn't D.I.Y.", kind: "Law firm campaign", year: "2026", kernel: "The cheap option cost more.",
-      stats: [["+24%", "divorce retentions over the run"], ["3", "months on social, Jun–Aug 2026"], ["6", "still graphics"]],
+    { name: "Divorce isn't D.I.Y.", kind: "Law firm campaign", year: "2025–2026", kernel: "The cheap option costs more.",
+      stats: [["3", "months, December 2025–February 2026"], ["52k", "impressions across social channels"], ["+40%", "engagement vs average"], ["+12%", "divorce retentions over the run"]],
       secs: [
         { h: "The problem", p: ["New divorce retentions were falling. More people were deciding to handle their divorce themselves instead of hiring an attorney."] },
         { h: "The obvious answer", p: ["Cut prices. Compete with free."] },
@@ -682,7 +693,16 @@
         { h: "The idea", pull: "Divorce isn't D.I.Y.", p: ["Everyone has seen a home project go sideways. A failed D.I.Y. job makes the point in half a second: the shortcut costs more."], media: [["graphic", "4/5", "graphic 01"], ["graphic", "4/5", "graphic 02"], ["graphic", "4/5", "graphic 03"]] },
         { h: "The work", p: ["Six still graphics for social. Some led with the D.I.Y. line. One paired a bad home haircut with “You can do your own divorce. You can also cut your own hair. We don't recommend either.” Another: “ChatGPT isn't a divorce lawyer.”"], media: [["graphic", "4/5", "graphic 04"], ["graphic", "4/5", "graphic 05"], ["graphic", "4/5", "graphic 06"]] },
         { h: "My part", p: ["Interviews with the sales and intake teams. Social listening in divorce communities. Pitched the idea to the team. Designed the graphics."] },
-        { h: "What happened", p: ["Divorce retentions rose about 24% over the three months it ran, and they've stayed above the dip that started it."], media: [["chart", "16/9", "retentions, before / during / after", true]] },
+        { h: "What happened", p: ["Divorce retentions rose about 12% over the three months it ran, and they've stayed above the dip that started it."], media: [["chart", "16/9", "retentions, before / during / after", true]] },
+      ] },
+    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "The best ideas come from opposing forces colliding.",
+      stats: [["400K+", "streams"], ["500K", "views on one TikTok"], ["6", "years, and still going"]],
+      secs: [
+        { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. We put two tangled creative visions on the table and kept what came out."], media: [["photo", "16/9", "early show", true]] },
+        { h: "My part", p: ["Named the band. Designed the logos, album art, merch and flyers. Ran social. Booked the shows."], media: [["graphic", "1/1", "logo"], ["graphic", "1/1", "album art"], ["photo", "1/1", "shirt"]] },
+        { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["Lineups changed and the sound moved with them, sometimes punky, sometimes folky, sometimes electronic. What we were saying always came first."] },
+        { h: "How it grew", p: ["Real studios, tighter arrangements, shows with touring bands, and a scene in Richmond somewhere between hardcore, folk and rock."], media: [["video", "16/9", "video", true]] },
+        { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
       ] },
     { name: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
       stats: [["1", "brief, ready for a creative team"], ["spec", "unsolicited, self-initiated"]],
@@ -694,15 +714,6 @@
         { h: "The brief", brief: [["Business problem", "AI-generated answers are diverting Wikipedia's traffic, threatening the pipeline of donors and contributors that sustains it."], ["Objective", "Make visiting Wikipedia an intentional choice."], ["Audience", "Curious people who have over-optimized their lives."], ["Human problem", "Summarized answers satisfy immediate curiosity but leave little room for discovery."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Show people what they stand to discover beyond the answer on Wikipedia."]] },
         { h: "Where creative could take it", dirs: [["Things you'd never think to ask", "“I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post."]] },
         { h: "Research", p: ["It started with an NPR segment on Wikipedia quietly becoming the backbone of AI. Then a lot of reading, and a lot of time inside the site itself."], media: [["photo", "4/3", "reading notes"], ["photo", "4/3", "talk page excerpt"]] },
-      ] },
-    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "The best ideas come from opposing forces colliding.",
-      stats: [["400K+", "streams"], ["500K", "views on one TikTok"], ["6", "years, and still going"]],
-      secs: [
-        { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. We put two tangled creative visions on the table and kept what came out."], media: [["photo", "16/9", "early show", true]] },
-        { h: "My part", p: ["Named the band. Designed the logos, album art, merch and flyers. Ran social. Booked the shows."], media: [["graphic", "1/1", "logo"], ["graphic", "1/1", "album art"], ["photo", "1/1", "shirt"]] },
-        { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["Lineups changed and the sound moved with them, sometimes punky, sometimes folky, sometimes electronic. What we were saying always came first."] },
-        { h: "How it grew", p: ["Real studios, tighter arrangements, shows with touring bands, and a scene in Richmond somewhere between hardcore, folk and rock."], media: [["video", "16/9", "video", true]] },
-        { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
       ] },
   ];
   const caseEl = document.getElementById("case"), caseBody = document.getElementById("caseBody"), caseNext = document.getElementById("caseNext");
@@ -734,6 +745,151 @@
   document.getElementById("kAbout").onclick = () => printAbout();
   document.getElementById("kHi").onclick = () => open(msgOv);
   document.getElementById("kEx").onclick = () => open(exOv);
+
+  // ------------------------------------------------------------------ the junk drawer
+  // add a photo or video: put the file in assets/drawer/ and a line here. r = its shape; size = xl (full width), l, m or s; theme = words it shares with others, so look-alikes are kept apart. Videos (.mp4) loop silently, with a poster frame.
+  const DRAWER = [
+    { src: "assets/drawer/streetlight.mp4", poster: "assets/drawer/streetlight.webp", r: "9/16", size: "m", theme: "sky", label: "Stop motion of birds and a streetlight at the Virginia Beach Oceanfront." },
+    { src: "assets/drawer/fields.mp4", poster: "assets/drawer/fields.webp", r: "9/16", size: "m", theme: "jeep green", label: "One of my favorite drives. From Virginia Beach to OBX through Pungo." },
+    { src: "assets/drawer/excel-burger.mp4", poster: "assets/drawer/excel-burger.webp", r: "9/16", size: "s", theme: "food work", label: "A fun way to show you've reached the end of the Excel page." },
+    { src: "assets/drawer/ocean-feet.mp4", poster: "assets/drawer/ocean-feet.webp", r: "16/9", size: "l", theme: "beach water", label: "Sunset in Sandbridge, Virginia Beach." },
+    { src: "assets/drawer/mystery-960.webp", small: "assets/drawer/mystery-480.webp", r: "3/4", size: "s", theme: "ground", label: "A piece of driftwood that looks like a laser gun." },
+    { src: "assets/drawer/sign-960.webp", small: "assets/drawer/sign-480.webp", r: "3/4", size: "s", theme: "ground", label: "A bit of parking lot pessimism." },
+    { src: "assets/drawer/boulder.mp4", poster: "assets/drawer/boulder.webp", r: "9/16", size: "l", theme: "people rock", label: "Bouldering in Fredericksburg, VA." },
+    { src: "assets/drawer/eggs-960.webp", small: "assets/drawer/eggs-480.webp", r: "3/4", size: "s", theme: "food", label: "Yin and Yolk." },
+    { src: "assets/drawer/barn-960.webp", small: "assets/drawer/barn-480.webp", r: "3/2", size: "l", theme: "sunset building", label: "View outside my front door when I lived in Vermont." },
+    { src: "assets/drawer/chairlift-960.webp", small: "assets/drawer/chairlift-480.webp", r: "3/2", size: "l", theme: "snow", label: "View outside the ski patrol shack on a foggy night." },
+    { src: "assets/drawer/windows-960.webp", small: "assets/drawer/windows-480.webp", r: "3/2", size: "m", theme: "building", label: "A building I liked in Montreal." },
+    { src: "assets/drawer/color-960.webp", small: "assets/drawer/color-480.webp", r: "1/1", size: "m", theme: "art", label: "Color/design experiment in Photoshop." },
+    { src: "assets/drawer/couch-960.webp", small: "assets/drawer/couch-480.webp", r: "3/4", size: "m", theme: "jeep building", label: "The couch didn't fit in the Jeep. So this is how I transported it." },
+    { src: "assets/drawer/dusk-960.webp", small: "assets/drawer/dusk-480.webp", r: "3/2", size: "l", theme: "beach sunset water", label: "A view of the beach in Heraklion, Crete." },
+    { src: "assets/drawer/boardwalk-960.webp", small: "assets/drawer/boardwalk-480.webp", r: "3/2", size: "m", theme: "green", label: "False Cape, Virginia Beach in the evening." },
+    { src: "assets/drawer/pretzels-960.webp", small: "assets/drawer/pretzels-480.webp", r: "3/4", size: "s", theme: "food", label: "One broken pretzel..." },
+    { src: "assets/drawer/ski-selfie.mp4", poster: "assets/drawer/ski-selfie.webp", r: "9/16", size: "m", theme: "snow people", label: "Me hiking up higher than the ski lift to find the untouched snow." },
+    { src: "assets/drawer/wet-floor-960.webp", small: "assets/drawer/wet-floor-480.webp", r: "3/4", size: "s", theme: "ground", label: "A golden wet floor sign." },
+    { src: "assets/drawer/show.mp4", poster: "assets/drawer/show.webp", r: "9/16", size: "l", theme: "people night music", label: "Playing a show at Bandito's in Richmond, VA." },
+    { src: "assets/drawer/atv.mp4", poster: "assets/drawer/atv.webp", r: "9/16", size: "m", theme: "beach water", label: "Commute home after a day of lifeguarding." },
+    { src: "assets/drawer/awning.mp4", poster: "assets/drawer/awning.webp", r: "9/16", size: "m", theme: "building", label: "Noticed a nice gleaming star outside of Bamboo Café in Richmond, VA." },
+    { src: "assets/drawer/toboggan.mp4", poster: "assets/drawer/toboggan.webp", r: "9/16", size: "l", theme: "snow", label: "POV: You're getting taken down the mountain in a sled by me." },
+    { src: "assets/drawer/tree-face-960.webp", small: "assets/drawer/tree-face-480.webp", r: "2/3", size: "l", theme: "night", label: "A face on a tree in Richmond, VA." },
+    { src: "assets/drawer/volcano.mp4", poster: "assets/drawer/volcano.webp", r: "16/9", size: "xl", theme: "night", label: "Volcán de Fuego erupting. Taken from the top of Acatenango in Guatemala." },
+    { src: "assets/drawer/friend.mp4", poster: "assets/drawer/friend.webp", r: "4/3", size: "s", theme: "people", label: "Me explaining what I ordered for breakfast." },
+    { src: "assets/drawer/ridge-960.webp", small: "assets/drawer/ridge-480.webp", r: "3/2", size: "xl", theme: "sunset mountain", label: "A hike in Shenandoah." },
+    { src: "assets/drawer/toast.mp4", poster: "assets/drawer/toast.webp", r: "3/4", size: "m", theme: "food", label: "The most effort anyone has ever put into buttering toast. For a project in college." },
+  ];
+  const drawerEl = document.getElementById("drawer");
+  (function buildDrawer() {
+    let list = DRAWER.slice();
+    // until the real ones arrive: stand-in tiles at a mix of shapes
+    if (!list.length) list = ["4/5", "1/1", "16/9", "3/4", "9/16", "4/3", "1/1", "4/5", "3/2", "9/16", "16/9", "4/5", "2/3", "1/1"].map((r, i) => ({ ph: r, label: `Placeholder ${i + 1}: a short description shows up here`, video: i % 4 === 2 }));
+    // a new jumble every visit, dealt so neighbours differ: no shared theme close by, and shape, size and photo/video keep changing
+    const tags = (d) => (d.theme || "").split(" ").filter(Boolean), isVid = (d) => /\.(mp4|webm)$/i.test(d.src || "");
+    const wide = (d) => { const [a, b] = (d.r || d.ph || "1/1").split("/").map(Number); return a / b > 1.05; };
+    const deal = () => { const pool = list.slice(), out = [];
+    while (pool.length) {
+      let best = null, bs = -1e9;
+      pool.forEach((d) => { let sc = Math.random() * 3;
+        out.slice(-7).forEach((o, k, arr) => { const near = arr.length - k; if (tags(d).some((t) => tags(o).includes(t))) sc -= 12 / near; });   // look-alikes far apart
+        const prev = out[out.length - 1];
+        if (prev) { if (wide(prev) === wide(d)) sc -= 1.5; if ((prev.size || "m") === (d.size || "m")) sc -= 1.5; if (isVid(prev) === isVid(d)) sc -= 1; }
+        if (sc > bs) { bs = sc; best = d; } });
+      out.push(best); pool.splice(pool.indexOf(best), 1);
+    }
+    return out; };
+    list.forEach((d, i) => { d._i = i; });
+    window.drawerDeals = Array.from({ length: 40 }, deal).map((o) => o.map((d) => d._i));   // a handful of jumbles; the layout keeps the one that packs best
+    list.forEach((d) => {
+      const it = document.createElement("div"); it.className = "it"; it.tabIndex = 0; it.setAttribute("role", "img"); it.setAttribute("aria-label", d.label);
+      let m;
+      if (d.ph) { m = document.createElement("div"); m.className = "ph"; m.style.aspectRatio = d.ph; m.textContent = (d.video ? "video · " : "photo · ") + d.ph.replace("/", ":"); }
+      // nothing downloads until it's near the screen: videos show a small poster frame and fetch only when they start playing
+      else if (/\.(mp4|webm)$/i.test(d.src)) { m = document.createElement("video"); Object.assign(m, { muted: true, loop: true, playsInline: true, preload: "none", disablePictureInPicture: true }); m.dataset.src = d.src;
+        if (d.poster) m.dataset.poster = d.poster; ["muted", "playsinline", "disableremoteplayback"].forEach((a) => m.setAttribute(a, "")); }
+      else { m = document.createElement("img"); m.dataset.src = d.src; if (d.small) m.dataset.srcset = `${d.small} 480w, ${d.src} 960w`; m.sizes = "(max-width: 560px) 50vw, 300px"; m.alt = ""; m.loading = "lazy"; m.decoding = "async"; }
+      const [rw, rh] = (d.r || d.ph || "1/1").split("/").map(Number); it.dataset.ratio = rw / rh; it.dataset.key = d.src || ""; it.dataset.size = d.size || ["m", "s", "l"][Math.floor(Math.random() * 3)];
+      const cap = document.createElement("div"); cap.className = "cap"; cap.setAttribute("aria-hidden", "true"); cap.innerHTML = "<span></span>"; cap.firstChild.textContent = d.label;
+      it.append(m, cap); drawerEl.append(it);
+    });
+  })();
+  const drawerItems = [...drawerEl.querySelectorAll(".it")];
+  // Rows that fill the width exactly, every picture at its own shape. The shuffled sequence is cut into rows the best way possible
+  // (every way is tried): xl alone on a full-width row, a row as tall as its members want, a row with something small in it kept short,
+  // small never beside large, and nothing narrower or shorter than a comfortable minimum.
+  function sizeDrawer() {
+    const W = drawerEl.clientWidth; if (!W) return;
+    const phone = W < 560, g = phone ? 8 : 12, maxN = phone ? 3 : 5, minW = phone ? W * .27 : Math.max(170, W * .14), minH = phone ? 150 : 220, minA = phone ? (W * .4) ** 2 : 240 * 240;
+    const target = phone ? { xl: W * .62, l: W * .8, m: W * .6, s: W * .42 } : { xl: Math.min(900, W * .7), l: Math.min(560, W * .46), m: Math.min(400, W * .33), s: Math.min(290, W * .24) };
+    const rank = { s: 0, m: 1, l: 2, xl: 3 }, ratio = (o) => +o.dataset.ratio, size = (o) => o.dataset.size, n = drawerItems.length; let its;
+    const fillH = (a, b) => { let r = 0; for (let k = a; k < b; k++) r += ratio(its[k]); return (W - g * (b - a - 1)) / r; };
+    const cost = (a, b) => {   // the row its[a..b-1]
+      const row = its.slice(a, b), h = fillH(a, b), sizes = row.map(size), hasXL = sizes.includes("xl");
+      if (hasXL && row.length > 1) return 1e7;
+      const want = sizes.includes("s") ? target.s : Math.max(...sizes.map((z) => target[z]));
+      let c = ((h - want) / want) ** 2 * 10;
+      if (h < minH) c += 60 + (minH - h);
+      row.forEach((o) => { const w = ratio(o) * h; if (w < minW) c += 100 + 300 * (minW - w) / minW; if (w * h < minA) c += 100 + 300 * (minA - w * h) / minA; });
+      if (row.some((o) => o.dataset.key.includes("pretzel")) && h > target.s * 1.1) c += 400;
+      if (sizes.includes("s") && h > target.s * 1.25) c += 200 * (h / (target.s * 1.25) - 1) + 20;   // small stays small
+      if (Math.max(...sizes.map((z) => rank[z])) - Math.min(...sizes.map((z) => rank[z])) > 1) c += 30;
+      if (row.length === 1 && !hasXL) c += phone ? 2 : 400;
+      const maxH = phone ? W * 1.25 : Math.min(760, Math.max(520, innerHeight * .8));
+      if (h > maxH) c += 1000 + 1000 * (h / maxH - 1);   // nothing towers: a tall picture alone on a wide row is never an option
+      if (!phone && hasXL && h > 900) c += 20;
+      return c; };
+    const plan = () => { const best = new Array(n + 1).fill(Infinity), from = new Array(n + 1).fill(0); best[0] = 0;
+      for (let b = 1; b <= n; b++) for (let a = Math.max(0, b - maxN); a < b; a++) { const v = best[a] + cost(a, b); if (v < best[b]) { best[b] = v; from[b] = a; } }
+      const cuts = []; for (let b = n; b > 0; b = from[b]) cuts.unshift([from[b], b]); return [best[n], cuts]; };
+    // pick the best-packing jumble for this width; while the pane is open resizing only reflows it (no reshuffle in front of anyone)
+    const mode = phone ? "p" : "d", pk = sizeDrawer.pick;
+    if (!pk || pk.mode !== mode || (Math.abs(W - pk.W) > pk.W * .1 && !exOv.classList.contains("on"))) { let top = null;
+      (window.drawerDeals || [drawerItems.map((_, i) => i)]).forEach((d) => { its = d.map((i) => drawerItems[i]); const [c] = plan(); if (!top || c < top.c) top = { c, d }; });
+      sizeDrawer.pick = { mode, W, d: top.d }; }
+    its = sizeDrawer.pick.d.map((i) => drawerItems[i]);
+    const [, cuts] = plan();
+    let y = 0;
+    cuts.forEach(([a, b]) => { const h = Math.round(fillH(a, b)); let x = 0;
+      for (let k = a; k < b; k++) { const it = its[k], w = k === b - 1 ? W - x : Math.round(ratio(it) * h);
+        Object.assign(it.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }); x += w + g; }
+      y += h + g; });
+    drawerEl.style.height = Math.max(0, y - g) + "px";
+    // a long description on a narrow tile steps its type down until it fits
+    drawerItems.forEach((it) => { const c = it.querySelector(".cap"), sp = c.firstChild; sp.style.fontSize = ""; c.style.padding = "";
+      if (sp.offsetHeight <= c.clientHeight - 16) return;
+      c.style.padding = "6px"; let f = parseFloat(getComputedStyle(sp).fontSize);
+      while (f > 11 && sp.offsetHeight > c.clientHeight - 12) { f -= 1; sp.style.fontSize = f + "px"; } });
+  }
+  new ResizeObserver(sizeDrawer).observe(drawerEl);
+  const vid = (it) => it.querySelector("video");
+  // videos play only while the drawer is open and they're on screen
+  const seen = new Set();
+  const saveData = !!(navigator.connection && navigator.connection.saveData);
+  const playIf = (it) => { const v = vid(it); if (!v) return;
+    if (exOv.classList.contains("on") && seen.has(it) && !RM.matches && !saveData) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); };
+  const io = new IntersectionObserver((es) => es.forEach((e) => { e.isIntersecting ? seen.add(e.target) : seen.delete(e.target); playIf(e.target); }), { root: exOv, rootMargin: "200px 0px" });
+  drawerItems.forEach((it) => io.observe(it));
+  const show = (it, on) => it.classList.toggle("on", on);
+  // nothing in the drawer downloads until it's opened the first time; after that, pictures load as they scroll near
+  let filled = false;
+  const fill = () => { if (filled) return; filled = true;
+    drawerEl.querySelectorAll("img[data-src]").forEach((im) => { if (im.dataset.srcset) im.srcset = im.dataset.srcset; im.src = im.dataset.src; });
+    drawerEl.querySelectorAll("video[data-poster]").forEach((v) => v.poster = v.dataset.poster); };
+  new MutationObserver(() => { if (exOv.classList.contains("on")) fill(); else drawerItems.forEach((it) => show(it, false)); drawerItems.forEach(playIf); }).observe(exOv, { attributes: true, attributeFilter: ["class"] });
+  // a click or tap shows the label; another (on it or anywhere else) hides it. A finger that moves or scrolls the page isn't a tap.
+  let down = null;
+  exOv.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp, top: exOv.scrollTop }; });
+  exOv.addEventListener("pointercancel", () => down = null);
+  exOv.addEventListener("pointerup", (e) => {
+    const d = down; down = null; if (!d) return;
+    const slop = e.pointerType === "mouse" ? 6 : 10;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop || Math.abs(exOv.scrollTop - d.top) > 2 || e.timeStamp - d.t > 600) return;
+    if (e.target.closest(".x, summary, a, button")) return;
+    tapItem(e.target.closest(".drawer .it"));
+  });
+  const tapItem = (it) => { const was = it && it.classList.contains("on"); drawerItems.forEach((o) => o !== it && show(o, false)); if (it) show(it, !was); };
+  drawerItems.forEach((it) => {
+    it.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapItem(it); } });
+    it.addEventListener("blur", () => show(it, false));
+  });
   document.querySelector(".credits").addEventListener("toggle", (e) => { if (e.target.open) exOv.scrollTo({ top: exOv.scrollHeight, behavior: RM.matches ? "auto" : "smooth" }); });
   document.getElementById("aboutText").textContent = "About Alex. " + ABOUT.filter((b) => b.t === "wrap").map((b) => b.s).join(" ");
 

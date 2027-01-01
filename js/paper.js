@@ -34,11 +34,11 @@
       else if (b.t === "big") { const size = Math.min(fs * 1.75, inner / (b.s.length * .62)); ops.push({ k: "text", s: b.s, x: pw / 2, y: y + size * 1.05, size, align: "c", bold: true }); if (b.id) items.push({ y0: y, y1: y + size * 1.4, id: b.id, kind: "quiet" }); y += size * 1.5; }   // quiet: clickable, but no black band
       else if (b.t === "row" || b.t === "item") {
         const pl = perLine, l = b.l.toUpperCase(), r = (b.r || "").toUpperCase();
-        if (l.length + r.length + 4 <= pl) { ops.push({ k: "text", s: `${l} ${".".repeat(pl - l.length - r.length - 2)} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh; }
+        if (l.length + r.length + 4 <= pl) { ops.push({ k: "text", s: `${l} ${".".repeat(pl - l.length - r.length - 2)} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold, tail: b.rb ? r.length : 0 }); y += lh; }
         else {   // a narrow roll: the label wraps, and the price goes on its last line if it fits, or on a line of its own
           const ls = wrap(l, pl); ls.forEach((ln, i) => { const last = i === ls.length - 1, fits = last && r && ln.length + r.length + 4 <= pl;
-            ops.push({ k: "text", s: fits ? `${ln} ${".".repeat(pl - ln.length - r.length - 2)} ${r}` : ln, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh;
-            if (last && r && !fits) { ops.push({ k: "text", s: `${".".repeat(Math.max(2, pl - r.length - 1))} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold }); y += lh; } }); }
+            ops.push({ k: "text", s: fits ? `${ln} ${".".repeat(pl - ln.length - r.length - 2)} ${r}` : ln, x: pad, y: y + fs, size: fs, bold: b.bold, tail: fits && b.rb ? r.length : 0 }); y += lh;
+            if (last && r && !fits) { ops.push({ k: "text", s: `${".".repeat(Math.max(2, pl - r.length - 1))} ${r}`, x: pad, y: y + fs, size: fs, bold: b.bold, tail: b.rb ? r.length : 0 }); y += lh; } }); }
         if (b.note) wrap(b.note, Math.floor(pl * 1.12)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .9, size: fs * .86, light: true }); y += fs * 1.4; });
         if (b.sub) wrap(b.sub, Math.floor(pl / .74)).forEach((ln) => { ops.push({ k: "text", s: ln, x: pad, y: y + fs * .95, size: fs * .74, light: true }); y += fs * 1.35; });
         if (b.id) items.push({ y0: y0 - 2, y1: y + 2, id: b.id, kind: "item" });
@@ -65,7 +65,7 @@
         g.font = `${o.bold === "semi" ? 650 : o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase(), adv = g.measureText("M").width;
         let x = o.align === "c" ? o.x - adv * s.length / 2 : o.x; const dens = .86 + rnd() * .14;
         const ia = o.link ? Math.max(inkAt(o.y), L.linkFloor || 0) : inkAt(o.y); if (o.link) linkInk = ia;
-        for (const ch of s) { g.globalAlpha = ia * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true) g.fillText(ch, x + .45, o.y); x += adv; }
+        let ci = 0; for (const ch of s) { g.globalAlpha = ia * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true || (o.tail && ci >= s.length - o.tail)) { g.fillText(ch, x + .45, o.y); g.fillText(ch, x + .2, o.y - .3); } x += adv; ci++; }
       } else if (o.k === "hr") { g.globalAlpha = .85 * inkAt(o.y); for (let x = L.pad; x < pw - L.pad; x += 7) g.fillRect(x, o.y, 4, 1.3); }
       else if (o.k === "cut") {   // - - - - - - ✂   the universal "cut here", scissors at the right facing left
         const a = .9 * inkAt(o.y), x0 = pw - L.pad, s = L.fs / 13; g.globalAlpha = a; g.lineWidth = 1.15 * s; g.lineCap = "round";
