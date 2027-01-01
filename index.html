@@ -36,9 +36,9 @@
   html, body { margin: 0; height: 100%; overscroll-behavior: none; }
   html { height: 100lvh; touch-action: pinch-zoom; }   /* the page reaches the screen's bottom edge even under Safari's search bar, so iPhones draw the receipt there too (it's pinned to the top, below) */   /* no overflow clip: on iPhones it would cut the receipt off at Safari's search bar; nothing in the page overflows, so it still can't scroll */
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: pinch-zoom;   /* one finger is the paper's; two fingers zoom */ user-select: none; -webkit-user-select: none; }
-  #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
+  #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: absolute; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
   #paper { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; }   /* in the page, not fixed: iPhone Safari trims fixed things at the search bar. The page never scrolls, so it stays put */
-  #printer { position: fixed; z-index: 4; }
+  #printer { position: absolute; z-index: 4; }   /* the name, printer, controls and receipt all sit in the page (not fixed), so a pinch-zoom moves them together */
   #printer svg { display: block; overflow: visible; }
   #btn { cursor: pointer; }
   #btn .cap { transition: transform .08s; transform-box: fill-box; }
@@ -48,7 +48,7 @@
   @keyframes blink { 0%, 64% { opacity: 1; } 65%, 72% { opacity: .2; } 73%, 80% { opacity: 1; } 81%, 88% { opacity: .2; } 89% { opacity: 1; } }
   .bar:not(.placed) { visibility: hidden; opacity: 0; }   /* hidden until the layout has put them in their place, then they fade in there */
   .bar { transition: opacity .6s ease; }
-  .bar { position: fixed; left: 18px; top: 16px; z-index: 1; display: flex; gap: 16px; align-items: center; font: 13px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
+  .bar { position: absolute; left: 18px; top: 16px; z-index: 1; display: flex; gap: 16px; align-items: center; font: 13px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
   .bar .sayhi { all: unset; color: var(--gtext); cursor: pointer; padding-bottom: 2px; border-bottom: 1.5px solid var(--gtext); white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; }
   .bar .sayhi:focus-visible, .keys a:focus-visible, .keys button:focus-visible, .credits summary:focus-visible { outline: 2px solid var(--gtext); outline-offset: 4px; border-radius: 2px; }
   .bar .sayhi { margin-right: 8px; display: inline-flex; align-items: center; gap: 7px; }
@@ -245,7 +245,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20270124"></script>
+<script src="js/paper.js?v=20270125"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -409,7 +409,7 @@
   const safe = () => { const c = getComputedStyle(saProbe); return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 }; };
   function layout() {
     // narrower than a phone, the edges tighten so the receipt keeps as much width as it can
-    const SA = safe(), W = innerWidth - SA.l - SA.r, H = innerHeight - SA.t - SA.b, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
+    const SA = safe(), [vw, vh] = PaperView(), W = vw - SA.l - SA.r, H = vh - SA.t - SA.b, tiny = W < 340, P = Math.round(Math.max(tiny ? Math.max(10, W * .055) : 18, Math.min(60, Math.min(W, H) * .045))), A = W - 2 * P;
     const say = document.getElementById("bar"); say.style.transform = "none";
     PaperTextRef(W > H && H < 500 && W >= 560 ? 300 : 0);   // phone on its side: portrait-phone-sized type on a wider roll
     say.classList.add("col"); const colW = say.offsetWidth, colH = say.offsetHeight; say.classList.remove("col");   // the two-row form
@@ -619,8 +619,8 @@
         tone(t, f, "triangle", .55, .07); tone(t, f * 2, "sine", .3, .022); },
       // a switch being flipped: a tiny, soft tick
       tick() { if (!ready()) return; const t = ctx.currentTime + .003; tone(t, 2200, "sine", .018, .03); tone(t, 1100, "triangle", .028, .018); },
-      // tapping a photo in the camera roll: a soft, quiet click, a touch higher as the caption opens than as it closes
-      peek(open) { if (!ready()) return; const t = ctx.currentTime + .003; click(t, open ? 3000 : 2200, .9, .045, .016); tone(t, open ? 940 : 700, "sine", .016, .035); },
+      // tapping a photo in the camera roll: the switch tick's softer sibling, a little lower, and lower still as the caption closes
+      peek(open) { if (!ready()) return; const t = ctx.currentTime + .003, f = open ? 1850 : 1550; tone(t, f, "sine", .015, .032); tone(t, f / 2, "triangle", .024, .02); },
       // closing a panel: a soft, lower tick
       close() { if (!ready()) return; const t = ctx.currentTime + .003; tone(t, 1300, "sine", .022, .026); tone(t, 650, "triangle", .03, .016); },
       // typing: a crisp little key click (space, return and delete a touch deeper)
@@ -746,7 +746,7 @@
         { h: "My part", p: ["Interviews with the sales and intake teams. Social listening in divorce communities. Pitched the idea to the team. Designed the graphics."] },
         { h: "What happened", p: ["Divorce retentions rose about 12% over the three months it ran, and they've stayed above the dip that started it."], media: [["chart", "16/9", "retentions, before / during / after", true]] },
       ] },
-    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "Something bigger than any one of us.",
+    { name: "Phrases", title: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "Something bigger than any one of us.",
       stats: [["400K+", "streams"], ["500K", "views on one TikTok"], ["6", "years, and still going"]],
       secs: [
         { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. Neither of us could make the band alone, so we had to figure out how to make it together."], media: [["photo", "16/9", "early show", true]] },
@@ -758,7 +758,7 @@
         { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["It's a process full of friction: different tastes, strong opinions, compromises nobody loves at first. The good stuff comes out the other side of that, not around it.", "That's how I work now, in a band or anywhere else."] },
         { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
       ] },
-    { name: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
+    { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
       stats: [["1", "brief, ready for a creative team"], ["spec", "unsolicited, self-initiated"]],
       secs: [
         { h: "The problem", p: ["Wikipedia is shrinking. Fewer people visit it, and that's a bigger problem than it sounds, because visits are how Wikipedia stays alive. Readers become donors. Readers become editors. Fewer visits means less money and fewer people keeping it accurate."] },
@@ -776,7 +776,7 @@
   ];
   // each project page opens with the same words as its line on the receipt: title, supporting line, and the small line under it
   CASES.forEach((C, i) => { const it = MAIN.find((b) => b.id === "p" + i); if (!it) return; const [k, y] = it.sub.split(" · ");
-    C.name = it.l; C.kernel = it.note; C.kind = k; C.year = y || C.year; });
+    C.name = C.title || it.l; C.kernel = it.note; C.kind = k; C.year = y || C.year; });
   const caseEl = document.getElementById("case"), caseBody = document.getElementById("caseBody"), caseNext = document.getElementById("caseNext");
   let caseI = -1;
   const media = (m) => m ? `<div class="media">${m.map(([k, r, label, span]) => `<div class="ph${span ? " span" : ""}" style="aspect-ratio:${r}">${k} · ${label}</div>`).join("")}</div>` : "";
@@ -872,7 +872,7 @@
       // nothing downloads until it's near the screen: videos show a small poster frame and fetch only when they start playing
       else if (/\.(mp4|webm)$/i.test(d.src)) { m = document.createElement("video"); Object.assign(m, { muted: true, loop: true, playsInline: true, preload: "none", disablePictureInPicture: true }); m.dataset.src = d.src;
         if (d.poster) m.dataset.poster = d.poster; ["muted", "playsinline", "disableremoteplayback"].forEach((a) => m.setAttribute(a, "")); }
-      else { m = document.createElement("img"); m.dataset.src = d.src; if (d.small) m.dataset.srcset = `${d.small} 480w, ${d.src} 960w`; m.sizes = "(max-width: 560px) 50vw, 300px"; m.alt = ""; m.loading = "lazy"; m.decoding = "async"; }
+      else { m = document.createElement("img"); m.dataset.src = d.src; if (d.small) m.dataset.srcset = `${d.small} 480w, ${d.src.replace("-960.", "-720.")} 720w, ${d.src} 960w`; m.sizes = "(max-width: 560px) 50vw, 300px"; m.alt = ""; m.loading = "lazy"; m.decoding = "async"; }
       const [rw, rh] = (d.r || d.ph || "1/1").split("/").map(Number); it.dataset.ratio = rw / rh; it.dataset.key = d.src || ""; it.dataset.size = d.size || ["m", "s", "l"][Math.floor(Math.random() * 3)];
       const cap = document.createElement("div"); cap.className = "cap"; cap.setAttribute("aria-hidden", "true"); cap.innerHTML = "<span></span>"; cap.firstChild.textContent = d.label;
       it.append(m, cap); drawerEl.append(it);
@@ -899,7 +899,7 @@
       if (sizes.includes("s") && h > target.s * 1.25) c += 200 * (h / (target.s * 1.25) - 1) + 20;   // small stays small
       if (Math.max(...sizes.map((z) => rank[z])) - Math.min(...sizes.map((z) => rank[z])) > 1) c += 30;
       if (row.length === 1 && !hasXL) c += phone ? 2 : 400;
-      const maxH = phone ? W * 1.25 : Math.min(760, Math.max(520, innerHeight * .8));
+      const maxH = phone ? W * 1.25 : Math.min(760, Math.max(520, PaperView()[1] * .8));
       if (h > maxH) c += 1000 + 1000 * (h / maxH - 1);   // nothing towers: a tall picture alone on a wide row is never an option
       if (!phone && hasXL && h > 900) c += 20;
       return c; };
@@ -951,8 +951,12 @@
   // nothing in the drawer downloads until it's opened the first time; after that, pictures load as they scroll near
   let filled = false;
   const fill = () => { if (filled) return; filled = true;
-    drawerEl.querySelectorAll("img[data-src]").forEach((im) => { if (im.dataset.srcset) im.srcset = im.dataset.srcset; im.src = im.dataset.src; });
-    drawerEl.querySelectorAll("video[data-poster]").forEach((v) => v.poster = v.dataset.poster); };
+    drawerEl.querySelectorAll("img[data-src]").forEach((im) => { im.loading = "eager"; if (im.dataset.srcset) im.srcset = im.dataset.srcset; im.src = im.dataset.src; });
+    drawerEl.querySelectorAll("video[data-poster]").forEach((v) => v.poster = v.dataset.poster);
+    // videos fetch just their first bytes now, so they start right away when they come on screen
+    drawerEl.querySelectorAll("video[data-src]").forEach((v) => { if (!v.src && !saveData) { v.preload = "metadata"; v.src = v.dataset.src; } }); };
+  // the camera roll loads quietly in the background once the page has settled, so it's ready before anyone opens it
+  addEventListener("load", () => setTimeout(() => { if (saveData) return; (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(fill, { timeout: 3000 }); }, 2500));
   new MutationObserver(() => { if (exOv.classList.contains("on")) fill(); else drawerItems.forEach((it) => show(it, false)); drawerItems.forEach(playIf); }).observe(exOv, { attributes: true, attributeFilter: ["class"] });
   // a click or tap shows the label; another (on it or anywhere else) hides it. A finger that moves or scrolls the page isn't a tap.
   let down = null;
@@ -977,7 +981,7 @@
   const photo = new Image(); photo.src = "assets/img/alex-3.png";
   // without WebGL there's no paper: the name still flickers in and the receipt's contents show as a plain list
   function noPaper() { document.body.classList.add("nogl"); layout(); pr.style.display = "none"; flicker(1000);
-    addEventListener("resize", () => layout()); }
+    let nw = PaperView().join(); addEventListener("resize", () => { const v = PaperView().join(); if (v === nw) return; nw = v; layout(); }); }
   const loaded = (pr) => pr.catch(() => {});
   Promise.all([loaded(document.fonts.load('100px Array')), loaded(document.fonts.load('16px "Geist Mono"')), loaded(photo.decode())]).then(() => {
     try { sim = PaperSim({ canvas: cv, photo, photoBg: (r, g, b) => (r * .3 + g * .59 + b * .11) < 42 && Math.max(r, g, b) - Math.min(r, g, b) < 34, blocked: () => !!document.querySelector(".pane.full.on, .case.on"), extraRoll: 120, inkPerPx: 1 / 5000, sfx,
@@ -1002,9 +1006,14 @@
     setTimeout(() => { const h = document.querySelector(".hand"); h.classList.add("wave"); h.addEventListener("animationend", () => h.classList.remove("wave"), { once: true }); }, 2600);
     sim.start(L);
     setTimeout(() => { last = { blocks: MAIN, i0: sim.print(MAIN) }; }, 1450);   // just before the flicker finishes
-    let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true, last.floor, last.linkFloor); else sim.start(layout()); }, 120); });
+    let rt, laidWH = PaperView().join(); addEventListener("resize", () => { const v = PaperView().join(); if (v === laidWH) return; laidWH = v; clearTimeout(rt); rt = setTimeout(() => { nameEl.style.opacity = 1; if (last) reboot(last.blocks, last.i0, true, last.floor, last.linkFloor); else sim.start(layout()); }, 120); });
   });
   window.__printNext = printNext;
 </script>
-<script>addEventListener("scroll", () => { if (scrollY || scrollX) scrollTo(0, 0); }, { passive: true });   // the page is a little taller than the visible area on phones; never let it move</script>
+<script>
+  // the page is a little taller than the visible area on phones; it never moves, except under a pinch-zoom (then it goes where the fingers take it)
+  const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.01;
+  addEventListener("scroll", () => { if (!zoomed() && (scrollY || scrollX)) scrollTo(0, 0); }, { passive: true });
+  if (window.visualViewport) visualViewport.addEventListener("resize", () => { if (!zoomed() && (scrollY || scrollX)) scrollTo(0, 0); });
+</script>
 </body></html>

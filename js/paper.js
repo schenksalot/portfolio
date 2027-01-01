@@ -167,6 +167,9 @@
   let mctx = null;
   window.PaperMeasure = (blocks, pw) => { mctx = mctx || document.createElement("canvas").getContext("2d"); return layoutBlocks(blocks, pw, 1, mctx).h; };
 
+  // the page's real size, unaffected by pinch-zoom: iPhone Safari reports a zoomed-in window as smaller, which would lay everything out again mid-pinch
+  let viewWH = null;
+  window.PaperView = () => { const z = window.visualViewport ? visualViewport.scale : 1; if (!viewWH || z < 1.01) viewWH = [innerWidth, innerHeight]; return viewWH; };
   window.PaperSim = function (o) {
     const cv = o.canvas, gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });   // edges blend cleanly into the page: no dark (or light) rim
     if (!gl) { console.warn("no webgl"); return null; }
@@ -199,7 +202,7 @@
     const api = {};
 
     function build(layout) {
-      ({ slotX, slotY, pw } = layout); W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+      ({ slotX, slotY, pw } = layout); [W, H] = PaperView(); dpr = Math.min(2, devicePixelRatio || 1);
       // reach the screen's real bottom edge: 100lvh is the height with Safari's bars tucked away, so the receipt keeps going under the search bar
       const probe = document.createElement("div"); probe.style.cssText = "position:absolute;top:0;left:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none";
       document.body.appendChild(probe); const lvh = probe.offsetHeight; probe.remove();
@@ -655,37 +658,37 @@
     addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") { fingers.add(e.pointerId); if (fingers.size > 1) return letGo(); }
       if (o.blocked && o.blocked()) return;
-      const h = hit(e.clientX, e.clientY), touch = e.pointerType === "touch"; if (!h && !touch) return;
+      const h = hit((e.clientX + scrollX), (e.clientY + scrollY)), touch = e.pointerType === "touch"; if (!h && !touch) return;
       // a finger on the barcode shows the laser where it lands (there's no hover on touch screens)
       if (touch && h) { const it = itemAt(h); if (it && it.kind === "scan") { clearTimeout(laserT); scanItem = it; scanU = h.u; } else if (it) { clearTimeout(laserT); hoverItem = it; hint = null; } }
-      e.preventDefault(); newGesture(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: e.clientX, y: e.clientY, ly: e.clientY, h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab",
+      e.preventDefault(); newGesture(); const r = h ? (h.i / COLS) | 0 : 0; down = { x: (e.clientX + scrollX), y: (e.clientY + scrollY), ly: (e.clientY + scrollY), h, moved: false, pinned: !h || rowState[r] === 0, touch, mode: touch ? null : "grab",
         bunch: !!h && rowState[r] === 0 && r > topTear && r * ROW < Lv && Rv >= .5 };
       document.body.style.cursor = "grabbing";
     });
     addEventListener("pointermove", (e) => {
       if (down) {
         // the bunched pile: a sideways yank tears at the blade; up and down slides the pile like scrolling
-        if (down.bunch) { const dx = e.clientX - down.x, dy = e.clientY - down.y;
+        if (down.bunch) { const dx = (e.clientX + scrollX) - down.x, dy = (e.clientY + scrollY) - down.y;
           if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy) * .9) { down.bunch = false; down.moved = true; down.mode = "grab"; down.pinned = false;
             const gi = down.h.i, gz = P[gi * 3 + 2]; tearAt(Math.floor((Lv - 1) / ROW));
             // the freed pile carries the yank's momentum, and the grabbed point stays in the hand
             const kx = Math.max(-14, Math.min(14, dx * .12));
             for (let r = 0; r < nRows; r++) { if (r > topTear || rowState[r] === 2) continue; for (let c = 0; c < COLS; c++) Ov[(r * COLS + c) * 3] -= kx * .5; }
-            const [hx, hy] = unproj(e.clientX, e.clientY, gz); hold = { i: gi, x: hx, y: hy, z: Math.max(gz, 8) }; return; }
+            const [hx, hy] = unproj((e.clientX + scrollX), (e.clientY + scrollY), gz); hold = { i: gi, x: hx, y: hy, z: Math.max(gz, 8) }; return; }
           if (!down.touch && down.mode === "grab" && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) down.mode = "scroll"; }
-        if (down.touch && !down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.mode = (down.pinned || Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x) * 1.3) ? "scroll" : "grab";
+        if (down.touch && !down.mode && Math.hypot((e.clientX + scrollX) - down.x, (e.clientY + scrollY) - down.y) > 6) down.mode = (down.pinned || Math.abs((e.clientY + scrollY) - down.y) > Math.abs((e.clientX + scrollX) - down.x) * 1.3) ? "scroll" : "grab";
         if (down.touch && down.mode) { scanItem = null; hoverItem = null; }
-        if (down.mode === "scroll") { down.moved = true; scrollBy(-(e.clientY - down.ly), e.clientX - (down.lx ?? down.x)); down.ly = e.clientY; down.lx = e.clientX; return; }
+        if (down.mode === "scroll") { down.moved = true; scrollBy(-((e.clientY + scrollY) - down.ly), (e.clientX + scrollX) - (down.lx ?? down.x)); down.ly = (e.clientY + scrollY); down.lx = (e.clientX + scrollX); return; }
         if (down.mode !== "grab") return;
-        if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5 && !down.pinned) { down.moved = true; hold = { i: down.h.i, x: 0, y: 0, z: P[down.h.i * 3 + 2] }; hoverItem = null; }
-        if (hold) { const [x, y] = unproj(e.clientX, e.clientY, hold.z); hold.x = x; hold.y = y; hold.z = Math.max(hold.z, 8); }
+        if (!down.moved && Math.hypot((e.clientX + scrollX) - down.x, (e.clientY + scrollY) - down.y) > 5 && !down.pinned) { down.moved = true; hold = { i: down.h.i, x: 0, y: 0, z: P[down.h.i * 3 + 2] }; hoverItem = null; }
+        if (hold) { const [x, y] = unproj((e.clientX + scrollX), (e.clientY + scrollY), hold.z); hold.x = x; hold.y = y; hold.z = Math.max(hold.z, 8); }
         return;
       }
       // a passing cursor stirs the air a little
-      if (last) { const vx = e.clientX - last.x, vy = e.clientY - last.y;
-        for (let r = 0; r < nRows; r++) { if (rowState[r] !== 1) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3, dx = P[i] - e.clientX, dy = P[i + 1] - e.clientY, d2 = dx * dx + dy * dy; if (d2 < 8100) { const f = (1 - d2 / 8100) * .05; Ov[i] -= vx * f; Ov[i + 1] -= vy * f * .6; Ov[i + 2] -= Math.hypot(vx, vy) * f * .4; } } } }
-      last = { x: e.clientX, y: e.clientY };
-      const h = hit(e.clientX, e.clientY), it = itemAt(h);
+      if (last) { const vx = (e.clientX + scrollX) - last.x, vy = (e.clientY + scrollY) - last.y;
+        for (let r = 0; r < nRows; r++) { if (rowState[r] !== 1) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3, dx = P[i] - (e.clientX + scrollX), dy = P[i + 1] - (e.clientY + scrollY), d2 = dx * dx + dy * dy; if (d2 < 8100) { const f = (1 - d2 / 8100) * .05; Ov[i] -= vx * f; Ov[i + 1] -= vy * f * .6; Ov[i + 2] -= Math.hypot(vx, vy) * f * .4; } } } }
+      last = { x: (e.clientX + scrollX), y: (e.clientY + scrollY) };
+      const h = hit((e.clientX + scrollX), (e.clientY + scrollY)), it = itemAt(h);
       hoverItem = it; scanItem = it && it.kind === "scan" ? it : null; if (scanItem) scanU = h.u;
       document.body.style.cursor = it ? "pointer" : h ? "grab" : "";
     });
@@ -708,7 +711,7 @@
     api.hint = () => { const mine = items.filter((it) => it.u0 >= lastU0 && it.u1 <= Lv);
       hint = { t0: performance.now(), list: mine.filter((it) => it.kind === "item").sort((a, b) => b.u0 - a.u0), scan: mine.find((it) => it.kind === "scan") || null };
       return hint.list.length * 230 + (hint.scan ? 950 : 210); };   // how long the pulses (and the scan) take, in ms
-    api.hitAt = (x, y) => !!hit(x, y);
+    api.hitAt = (x, y) => !!hit(x + scrollX, y + scrollY);
     window.__paper = api;
     return api;
   };
