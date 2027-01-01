@@ -20,12 +20,18 @@
 
   // lay out blocks top→bottom; returns { h, draw(ictx, top) , items:[{y0,y1,id,kind}] }
   function layoutBlocks(blocks, pw, S, measure) {
-    const fs = Math.max(10, pw / 360 * 13), lh = fs * 1.55, pad = Math.max(pw < 200 ? 9 : 14, pw * .07), inner = pw - pad * 2;
-    measure.font = `500 ${fs}px "Geist Mono"`; const adv = measure.measureText("M").width, perLine = Math.floor(inner / adv);
+    const tw = Math.min(pw, TEXT_REF), fs = Math.max(10, tw / 360 * 13), lh = fs * 1.55, pad = Math.max(pw < 200 ? 9 : 14, Math.min(pw, tw * 1.3) * .07), inner = pw - pad * 2;
+    // characters per line, counted with the wider of the regular and bold weights (bold lines can't run long) and a hair to spare
+    measure.font = `500 ${fs}px "Geist Mono"`; const adv5 = measure.measureText("M").width; measure.font = `700 ${fs}px "Geist Mono"`;
+    const adv = Math.max(adv5, measure.measureText("M").width), perLine = Math.floor((inner - 1) / adv); measure.font = `500 ${fs}px "Geist Mono"`;
     // words longer than a line (only on the narrowest rolls) are split rather than run off the paper
     const wrap = (s, n) => { const out = []; let line = ""; n = Math.max(4, n);
       s.split(" ").forEach((w) => { while (w.length > n) { if (line) { out.push(line); line = ""; } out.push(w.slice(0, n)); w = w.slice(n); }
-        if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line); return out; };
+        if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }); if (line) out.push(line);
+      // no lone word on the last line: pull the word before it down with it (when that still fits and doesn't strand another)
+      const L = out.length; if (L > 1 && !out[L - 1].includes(" ")) { const prev = out[L - 2].split(" ");
+        if (prev.length > 2 && prev[prev.length - 1].length + 1 + out[L - 1].length <= n) { out[L - 1] = prev.pop() + " " + out[L - 1]; out[L - 2] = prev.join(" "); } }
+      return out; };
     let y = pad * .9; const ops = [], items = [];
     for (const b of blocks) {
       const y0 = y;
@@ -62,7 +68,9 @@
     g.save(); g.scale(S, S); g.fillStyle = "#151515"; g.strokeStyle = "#151515";
     for (const o of L.ops) {
       if (o.k === "text") {
-        g.font = `${o.bold === "semi" ? 650 : o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase(), adv = g.measureText("M").width;
+        g.font = `${o.bold === "semi" ? 650 : o.bold ? 700 : 500} ${o.size}px "Geist Mono"`; const s = o.nocaps ? o.s : o.s.toUpperCase();
+        // a line never runs past the margin: if this device sets the type a touch wider than it was laid out for, the letters close up to fit
+        const room = o.align === "c" ? pw - L.pad * 1.2 : pw - L.pad * .6 - o.x, adv = Math.min(g.measureText("M").width, room / Math.max(1, s.length + .2));
         let x = o.align === "c" ? o.x - adv * s.length / 2 : o.x; const dens = .86 + rnd() * .14;
         const ia = o.link ? Math.max(inkAt(o.y), L.linkFloor || 0) : inkAt(o.y); if (o.link) linkInk = ia;
         let ci = 0; for (const ch of s) { g.globalAlpha = ia * dens * (o.light ? .8 : 1) * (.8 + rnd() * .2); g.fillText(ch, x + (rnd() - .5) * .35, o.y + (rnd() - .5) * .45); if (o.bold === true || (o.tail && ci >= s.length - o.tail)) { g.fillText(ch, x + .45, o.y); g.fillText(ch, x + .2, o.y - .3); } x += adv; ci++; }
@@ -113,8 +121,9 @@
   const VS = () => `attribute vec3 aP; attribute vec3 aN; attribute vec2 aXU; attribute float aC;
   uniform vec2 uRes; uniform float uMode; uniform vec2 uSh; uniform vec2 uJ;
   varying vec2 vXU; varying vec3 vN; varying float vC;
-  void main(){ vec3 p=aP; if(uMode>.5){ float d=p.z-(${WALL.toFixed(1)}); p.xy+=uSh*d+uJ; p.z=${WALL.toFixed(1)}; }
-    float s=${F.toFixed(1)}/(${F.toFixed(1)}-p.z); vec2 c=uRes*.5; vec2 q=c+(p.xy-c)*s;
+  void main(){ vec3 p=aP; float pz=p.z; if(uMode>.5){ float d=p.z-(${WALL.toFixed(1)}); p.xy+=uSh*d+uJ; p.z=${WALL.toFixed(1)}; }
+    // the shadow is scaled as the paper is (not shrunk toward the screen's middle as if on a far wall), so it peeks out on every side
+    float s=${F.toFixed(1)}/(${F.toFixed(1)}-pz); vec2 c=uRes*.5; vec2 q=c+(p.xy-c)*s;
     gl_Position=vec4(q.x/uRes.x*2.-1., 1.-q.y/uRes.y*2., -p.z/4000., 1.); vXU=aXU; vN=aN; vC=aC; }`;
   const FS = () => `precision highp float; uniform sampler2D uT; uniform float uMode, uA, uPW; uniform float uE[16]; uniform int uNE;
   uniform vec3 uHov; uniform vec4 uScan; varying vec2 vXU; varying vec3 vN; varying float vC;
@@ -142,6 +151,18 @@
     col*= .8+.26*d; col*=mix(1., .62, pow(abs(N.y), 1.6));
     gl_FragColor=vec4(col,1.); }`;
 
+  // one soft shadow: the paper's silhouette is drawn small, blurred with a true gaussian, then laid on the wall in one go
+  const BVS = `attribute vec2 aQ; varying vec2 vU; void main(){ vU=aQ*.5+.5; gl_Position=vec4(aQ,0.,1.); }`;
+  const BFS = `precision mediump float; uniform sampler2D uS; uniform vec2 uD; uniform float uA, uM; varying vec2 vU;
+  void main(){ if(uM>.5){ gl_FragColor=vec4(0.,0.,0.,texture2D(uS,vU).a*uA); return; }
+    float a=texture2D(uS,vU).a*.2270270;
+    a+=(texture2D(uS,vU+uD).a+texture2D(uS,vU-uD).a)*.1945946; a+=(texture2D(uS,vU+uD*2.).a+texture2D(uS,vU-uD*2.).a)*.1216216;
+    a+=(texture2D(uS,vU+uD*3.).a+texture2D(uS,vU-uD*3.).a)*.0540541; a+=(texture2D(uS,vU+uD*4.).a+texture2D(uS,vU-uD*4.).a)*.0162162;
+    gl_FragColor=vec4(0.,0.,0.,a); }`;
+
+  // the type normally grows with the paper; a page can cap it, so a wide roll (a phone on its side) fits more words instead of bigger ones
+  let TEXT_REF = Infinity; window.PaperTextRef = (v) => { TEXT_REF = v > 0 ? v : Infinity; };
+
   // how long a receipt prints at a given width (the page uses it to make the receipt as big as still fits)
   let mctx = null;
   window.PaperMeasure = (blocks, pw) => { mctx = mctx || document.createElement("canvas").getContext("2d"); return layoutBlocks(blocks, pw, 1, mctx).h; };
@@ -154,6 +175,17 @@
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS())); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS())); gl.linkProgram(pr); gl.useProgram(pr);
     const loc = (n) => gl.getUniformLocation(pr, n), att = (n) => gl.getAttribLocation(pr, n);
     const U = { res: loc("uRes"), mode: loc("uMode"), sh: loc("uSh"), j: loc("uJ"), a: loc("uA"), pw: loc("uPW"), e: loc("uE"), ne: loc("uNE"), hov: loc("uHov"), scan: loc("uScan"), t: loc("uT") };
+    const bp = gl.createProgram(); gl.attachShader(bp, sh(gl.VERTEX_SHADER, BVS)); gl.attachShader(bp, sh(gl.FRAGMENT_SHADER, BFS)); gl.linkProgram(bp);
+    const BU = { s: gl.getUniformLocation(bp, "uS"), d: gl.getUniformLocation(bp, "uD"), a: gl.getUniformLocation(bp, "uA"), m: gl.getUniformLocation(bp, "uM") }, aQ = gl.getAttribLocation(bp, "aQ");
+    const bQ = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bQ); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const shT = [gl.createTexture(), gl.createTexture()], shF = [gl.createFramebuffer(), gl.createFramebuffer()]; let shW = 0, shH = 0;
+    const SQ = 4;   // the shadow is worked out at a quarter of the screen's size: it's all blur, so nobody can tell, and it's cheap
+    function shadowTargets() { const w = Math.max(1, Math.ceil(W / SQ)), h = Math.max(1, Math.ceil(H / SQ)); if (w === shW && h === shH) return; shW = w; shH = h; gl.activeTexture(gl.TEXTURE1);
+      for (let k = 0; k < 2; k++) { gl.bindTexture(gl.TEXTURE_2D, shT[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shF[k]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shT[k], 0); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
     const bP = gl.createBuffer(), bN = gl.createBuffer(), bXU = gl.createBuffer(), bC = gl.createBuffer(), bI = gl.createBuffer(), tex = gl.createTexture();
     const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const measure = document.createElement("canvas").getContext("2d");
@@ -373,7 +405,7 @@
       }
     }
 
-    let stick = 0;
+    let stick = 0, wavePh = 0, calmT = -1e9;
     function step(dt) {
       const g = 1850 * dt * dt, cs = pw / (COLS - 1);
       // feed: the printer ratchets out in small bursts; visual feed eases toward it
@@ -398,7 +430,15 @@
       // stiff paper: what the printer feeds out pushes the hanging part down with it
       if (Rv !== Rp || Lv !== Lp) { const dY = (Lv - Lp) * (performance.now() - pullT < 250 ? .95 : .55) + (Rv ? bunchH(Rv) - Rv : 0) - (Rp ? bunchH(Rp) - Rp : 0);
         for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1 || r * ROW >= Math.min(Lv, Lp) - Math.max(Rv, Rp)) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3 + 1; P[i] += dY; Ov[i] += dY; } } }
-      if (burst) { const kz = (Math.random() - .3) * 2.4, kx = (Math.random() - .5) * 1.1;
+      // printing shakes the sheet: a ripple runs down it, it twists a little about its length and the free end sways, all driven by
+      // the ratchets (harder on a big burst, nothing while it's stuck); the moment the feed stops it's damped back to hanging
+      if (printing && !(performance.now() - pullT < 250)) { const sp = Math.min(1.6, Math.max(0, Lv - Lp) / (dt * 420)); wavePh += dt * (.6 + .4 * sp);
+        if (sp > 0) { const top = Lv - Rv, A = 14 * sp * dt, B = 16 * sp * dt, C = 3.5 * sp * dt, tw = Math.sin(wavePh * 3.3 + 1.3) + .5 * Math.sin(wavePh * 7.1), sw = Math.sin(wavePh * 2.1) + .4 * Math.sin(wavePh * 5.3 + 2);
+          for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1 || r * ROW >= top) continue; const d = top - r * ROW, env = Math.min(1, d / 90), far = Math.min(1, d / 420);
+            const rz = A * Math.sin(wavePh * 9 - d / 48) * env;
+            for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3, off = (c - (COLS - 1) / 2) / ((COLS - 1) / 2); Ov[i + 2] -= rz + B * tw * off * far; Ov[i] -= C * sw * far; } } } }
+      if (printing) calmT = performance.now();
+      if (burst) { const kz = (Math.random() - .5) * 1.2, kx = (Math.random() - .5) * 1.1;
         for (let r = topTear + 1; r < nRows; r++) { if (rowState[r] !== 1) continue; const w = Math.min(1, (Lv - r * ROW) / 400);
           for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; Ov[i] -= kx * w; Ov[i + 2] -= kz * w; } } }
       // sliding the receipt up gathers the top into loose pleats under the slot (still attached to the printer)
@@ -417,18 +457,22 @@
       // a fast rip used to whip the corner in your hand through the rest of the sheet: the hand can only drag a torn piece as fast as paper follows
       const heldPiece = hold && ((hold.i / COLS) | 0) <= topTear ? pieceOf[(hold.i / COLS) | 0] : -1;
       // integrate free particles: gravity, damping, air resistance across the sheet, slight curl
+      // for a second after printing (nobody holding it) the hanging receipt is damped harder, so it swings back to hanging quickly
+      const sinceP = performance.now() - calmT, calmNow = !hold && !printing && sinceP < 1400, dampC = .978 - .05 * Math.min(1, sinceP / 150) * (1 - sinceP / 1400);
+      const hangK = hold ? 0 : printing ? .003 : sinceP < 1400 ? .009 : 0;
       for (let r = 0; r < nRows; r++) {
         if (rowState[r] !== 1) continue;
-        const gr = r <= topTear ? g * 1.14 : g;   // torn pieces drop a little quicker than the hanging receipt sways
+        const hang = r > topTear ? hangK : 0, gr = r <= topTear ? g * 1.14 : g;   // torn pieces drop a little quicker than the hanging receipt sways
         for (let c = 0; c < COLS; c++) {
           const p = r * COLS + c, i = p * 3;
-          let vx = (P[i] - Ov[i]) * .978, vy = (P[i + 1] - Ov[i + 1]) * .978, vz = (P[i + 2] - Ov[i + 2]) * .978;
+          const dm = calmNow && r > topTear ? dampC : .978; let vx = (P[i] - Ov[i]) * dm, vy = (P[i + 1] - Ov[i + 1]) * dm, vz = (P[i + 2] - Ov[i + 2]) * dm;
 
           const nx = Nm[i], ny = Nm[i + 1], nz = Nm[i + 2], vn = vx * nx + vy * ny + vz * nz;
           vx -= nx * vn * .16; vy -= ny * vn * .16; vz -= nz * vn * .16;
           Ov[i] = P[i]; Ov[i + 1] = P[i + 1]; Ov[i + 2] = P[i + 2];
           const off = (c - (COLS - 1) / 2) / ((COLS - 1) / 2);
           P[i] += vx; P[i + 1] += vy + gr; P[i + 2] += vz + off * off * 18 * dt * dt;
+          if (hang) P[i + 2] -= P[i + 2] * hang;   // the sheet's own stiffness eases it back to hanging flat
         }
       }
       // hanging paper can't be pushed up into itself: lifting it toward the printer gives way like a rubber band
@@ -505,12 +549,13 @@
       idxLen = n;
     }
 
+    const bindMesh = () => { [[bP, "aP", 3], [bN, "aN", 3], [bC, "aC", 1], [bXU, "aXU", 2]].forEach(([b, n, k]) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(att(n)); gl.vertexAttribPointer(att(n), k, gl.FLOAT, false, 0, 0); }); };
     function draw() {
       gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(att("aP")); gl.vertexAttribPointer(att("aP"), 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, Nm, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(att("aN")); gl.vertexAttribPointer(att("aN"), 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferData(gl.ARRAY_BUFFER, Cr, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(att("aC")); gl.vertexAttribPointer(att("aC"), 1, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bXU); gl.enableVertexAttribArray(att("aXU")); gl.vertexAttribPointer(att("aXU"), 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, Nm, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferData(gl.ARRAY_BUFFER, Cr, gl.DYNAMIC_DRAW);
+      bindMesh();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx.subarray(0, idxLen), gl.DYNAMIC_DRAW);
       gl.uniform2f(U.res, W, H); gl.uniform1f(U.pw, pw);
       const E = new Float32Array(16); tears.slice(-8).forEach((k, n) => { E[n * 2] = k * ROW; E[n * 2 + 1] = (k + 1) * ROW; }); if (tears[0] === -1 && tears.length <= 8) { E[0] = -1e4; E[1] = 0; }
@@ -528,10 +573,22 @@
       const lv = be < 210 ? bl : laser * (.93 + Math.random() * .07);
       gl.uniform4f(U.scan, 0, 0, laserU, lv > .01 ? lv : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.t, 0);
-      // soft shadow on the wall: several jittered translucent passes, offset by each point's distance from the wall
-      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform1f(U.mode, 1); gl.uniform2f(U.sh, .3, .48); gl.uniform1f(U.a, o.shadow ?? .055);
-      [[0, 0], [2.5, 2], [-2, 3], [1, -2], [4, 5], [-3, 6]].forEach(([a, b]) => { gl.uniform2f(U.j, a, b + 3); gl.drawElements(gl.TRIANGLES, idxLen, gl.UNSIGNED_SHORT, 0); });
+      // the shadow on the wall: the silhouette, cast to the right of the paper and only a little down (further the more the paper stands off the
+      // wall), blurred three times each way at a quarter size into one smooth falloff, then laid under the paper
+      shadowTargets();
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shF[0]); gl.viewport(0, 0, shW, shH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(U.mode, 1); gl.uniform2f(U.sh, .2, .08); gl.uniform2f(U.j, 4, 2); gl.uniform1f(U.a, 1);
+      gl.drawElements(gl.TRIANGLES, idxLen, gl.UNSIGNED_SHORT, 0);
+      gl.useProgram(bp); gl.bindBuffer(gl.ARRAY_BUFFER, bQ); gl.enableVertexAttribArray(aQ); gl.vertexAttribPointer(aQ, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.uniform1i(BU.s, 1); gl.uniform1f(BU.m, 0);
+      const sp = 1.2;
+      for (let k = 0; k < 6; k++) { const from = k % 2, to = 1 - from; gl.bindFramebuffer(gl.FRAMEBUFFER, shF[to]); gl.bindTexture(gl.TEXTURE_2D, shT[from]);
+        gl.uniform2f(BU.d, k % 2 ? 0 : sp / shW, k % 2 ? sp / shH : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindTexture(gl.TEXTURE_2D, shT[0]);
+      gl.uniform1f(BU.m, 1); gl.uniform1f(BU.a, (o.shadow ?? 1) * .46); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.activeTexture(gl.TEXTURE0); gl.useProgram(pr); bindMesh();
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(U.mode, 0); gl.drawElements(gl.TRIANGLES, idxLen, gl.UNSIGNED_SHORT, 0);
     }
@@ -641,7 +698,8 @@
     api.tex = () => T;
     api.hover = () => hoverItem && hoverItem.id;
     api.hint = () => { const mine = items.filter((it) => it.u0 >= lastU0 && it.u1 <= Lv);
-      hint = { t0: performance.now(), list: mine.filter((it) => it.kind === "item").sort((a, b) => b.u0 - a.u0), scan: mine.find((it) => it.kind === "scan") || null }; };
+      hint = { t0: performance.now(), list: mine.filter((it) => it.kind === "item").sort((a, b) => b.u0 - a.u0), scan: mine.find((it) => it.kind === "scan") || null };
+      return hint.list.length * 230 + (hint.scan ? 950 : 210); };   // how long the pulses (and the scan) take, in ms
     api.hitAt = (x, y) => !!hit(x, y);
     window.__paper = api;
     return api;
