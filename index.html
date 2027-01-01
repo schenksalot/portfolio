@@ -619,6 +619,8 @@
         tone(t, f, "triangle", .55, .07); tone(t, f * 2, "sine", .3, .022); },
       // a switch being flipped: a tiny, soft tick
       tick() { if (!ready()) return; const t = ctx.currentTime + .003; tone(t, 2200, "sine", .018, .03); tone(t, 1100, "triangle", .028, .018); },
+      // tapping a photo in the camera roll: a soft, quiet click, a touch higher as the caption opens than as it closes
+      peek(open) { if (!ready()) return; const t = ctx.currentTime + .003; click(t, open ? 3000 : 2200, .9, .045, .016); tone(t, open ? 940 : 700, "sine", .016, .035); },
       // closing a panel: a soft, lower tick
       close() { if (!ready()) return; const t = ctx.currentTime + .003; tone(t, 1300, "sine", .022, .026); tone(t, 650, "triangle", .03, .016); },
       // typing: a crisp little key click (space, return and delete a touch deeper)
@@ -963,7 +965,7 @@
     if (e.target.closest(".x, summary, a, button")) return;
     tapItem(e.target.closest(".drawer .it"));
   });
-  const tapItem = (it) => { const was = it && it.classList.contains("on"); drawerItems.forEach((o) => o !== it && show(o, false)); if (it) show(it, !was); };
+  const tapItem = (it) => { const was = it && it.classList.contains("on"); drawerItems.forEach((o) => o !== it && show(o, false)); if (it) { show(it, !was); Sound.peek(!was); } };
   drawerItems.forEach((it) => {
     it.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tapItem(it); } });
     it.addEventListener("blur", () => show(it, false));
