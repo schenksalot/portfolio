@@ -33,7 +33,8 @@
   body.dark { --green: #5aa8f2; --gtext: #5aa8f2; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
   /* --green is the accent (blue in dark mode);  --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
   .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-  html, body { margin: 0; height: 100%; overscroll-behavior: none; }   /* no overflow clip: on iPhones it would cut the receipt off at Safari's search bar; nothing in the page overflows, so it still can't scroll */
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  html { height: 100lvh; }   /* the page reaches the screen's bottom edge even under Safari's search bar, so iPhones draw the receipt there too (it's pinned to the top, below) */   /* no overflow clip: on iPhones it would cut the receipt off at Safari's search bar; nothing in the page overflows, so it still can't scroll */
   body { background: var(--bg); transition: background .5s, color .5s; color: var(--ink); font-family: "Switzer", sans-serif; touch-action: pinch-zoom;   /* one finger is the paper's; two fingers zoom */ user-select: none; -webkit-user-select: none; }
   #name { font-family: "Array"; color: var(--green); margin: 0; font-weight: 400; position: fixed; left: 0; top: 0; white-space: nowrap; line-height: .95; z-index: 1; transform-origin: 0 0; cursor: default; opacity: 0; }
   #paper { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -961,4 +962,5 @@
   });
   window.__printNext = printNext;
 </script>
+<script>addEventListener("scroll", () => { if (scrollY || scrollX) scrollTo(0, 0); }, { passive: true });   // the page is a little taller than the visible area on phones; never let it move</script>
 </body></html>
