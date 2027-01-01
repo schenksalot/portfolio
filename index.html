@@ -29,8 +29,8 @@
   * { box-sizing: border-box; }
 </style>
 <style>
-  :root { --green: #4f9d3a; --gtext: #3e8431; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); }
-  body.dark { --green: #5aa8f2; --gtext: #5aa8f2; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); }
+  :root { --green: #4f9d3a; --gtext: #3e8431; --ink: #151515; --bg: #fff; --sub: #444; --ovbg: rgba(255,255,255,.94); --slide: #efede6; }
+  body.dark { --green: #5aa8f2; --gtext: #5aa8f2; --ink: #ecebe6; --bg: #121212; --sub: #b4b3ad; --ovbg: rgba(18,18,18,.95); --slide: #202020; }
   /* --green is the accent (blue in dark mode);  --gtext is the same green, a shade deeper on white, so small text stays readable (WCAG AA) */
   .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
   html, body { margin: 0; height: 100%; overscroll-behavior: none; }
@@ -141,6 +141,21 @@
   .brief dt, .brief dd { margin: 0; padding: 16px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
   .brief dt { font: 11px/1.9 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); padding-right: 16px; }
   .brief dd { font: 500 clamp(18px, 1.9vw, 24px)/1.35 "Switzer"; color: var(--ink); }
+  /* the brief: a slide sitting on the page */
+  .slide { background: var(--slide); border-radius: 6px; padding: clamp(20px, 3.2vw, 42px); aspect-ratio: 16 / 9; box-sizing: border-box; display: flex; flex-direction: column; gap: clamp(14px, 2vw, 22px);
+    box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 18px 44px -14px rgba(0,0,0,.28); }
+  .slide-top, .slide-foot { display: flex; justify-content: space-between; gap: 16px; font: 11px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
+  .slide-top b { font-weight: 400; color: var(--gtext); }
+  .slide .brief { flex: 1; align-content: center; border-top-width: 1px; }
+  .slide .brief dt, .slide .brief dd { padding: 11px 0; }
+  .slide .brief dd { font-size: clamp(16px, 1.55vw, 20px); }
+  .slide-foot { font-size: 10px; }
+  /* evidence: a few numbers, each with its source */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 26px clamp(20px, 3vw, 40px); margin: 1.4em 0 .4em; }
+  .facts div { border-top: 1.5px solid var(--ink); padding-top: 14px; }
+  .facts b { display: block; font: 400 clamp(34px, 3.8vw, 52px)/1 "Array"; color: var(--ink); margin-bottom: 10px; }
+  .facts span { display: block; font: 16px/1.45 "Switzer"; color: var(--sub); }
+  .facts small { display: block; margin-top: 10px; font: 10px/1.5 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--sub); opacity: .8; }
   .dirs { list-style: none; padding: 0; margin: .4em 0 0; counter-reset: d; }
   .dirs li { font: 500 clamp(20px, 2.2vw, 28px)/1.3 "Switzer"; color: var(--ink); padding: 14px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
   .dirs li span { display: block; font: 16px/1.5 "Switzer"; color: var(--sub); margin-top: 4px; }
@@ -164,7 +179,7 @@
   .credits p { margin: .6em 0 0; max-width: 46em; }
   .credits a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-  @media (max-width: 760px) { .sec, .brief { grid-template-columns: 1fr; } .brief dt { padding-bottom: 0; border: 0; } .sec p { font-size: 17px; } }
+  @media (max-width: 760px) { .slide { aspect-ratio: auto; } .sec, .brief { grid-template-columns: 1fr; } .brief dt { padding-bottom: 0; border: 0; } .sec p { font-size: 17px; } }
 </style></head>
 <body>
   <main id="main">
@@ -721,6 +736,7 @@
       stats: [["3 mos.", "December 2025–February 2026"], ["52k", "impressions across social channels"], ["+40%", "engagement vs average"], ["+12%", "divorce retentions over the run"]],
       secs: [
         { h: "The problem", p: ["New divorce retentions were falling. More people were deciding to handle their divorce themselves instead of hiring an attorney."] },
+        { h: "Why they went it alone", p: ["Online forms, flat-fee paperwork services and ChatGPT make a divorce look like paperwork: fill in the blanks, file, done. For someone already stressed about money, skipping the lawyer looks like the responsible choice.", "And on paper, it is. The costs of getting it wrong don't show up until later."], media: [["chart", "16/9", "new divorce retentions, before the campaign", true]] },
         { h: "The obvious answer", p: ["Cut prices. Compete with free."] },
         { h: "What I noticed", p: ["Modification and enforcement cases were steady, even rising. People were coming back to fix the divorces they'd done themselves, and it was costing them more time, money and stress than doing it right the first time."], media: [["photo", "16/9", "research / intake notes", true]] },
         { h: "The idea", pull: "Divorce isn't D.I.Y.", p: ["Everyone has seen a home project go sideways. A failed D.I.Y. job makes the point in half a second: the shortcut costs more."], media: [["graphic", "4/5", "graphic 01"], ["graphic", "4/5", "graphic 02"], ["graphic", "4/5", "graphic 03"]] },
@@ -728,27 +744,37 @@
         { h: "My part", p: ["Interviews with the sales and intake teams. Social listening in divorce communities. Pitched the idea to the team. Designed the graphics."] },
         { h: "What happened", p: ["Divorce retentions rose about 12% over the three months it ran, and they've stayed above the dip that started it."], media: [["chart", "16/9", "retentions, before / during / after", true]] },
       ] },
-    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "The best ideas come from opposing forces colliding.",
+    { name: "Phrases", kind: "Six years of a band", year: "2019–now", kernel: "Something bigger than any one of us.",
       stats: [["400K+", "streams"], ["500K", "views on one TikTok"], ["6", "years, and still going"]],
       secs: [
-        { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. We put two tangled creative visions on the table and kept what came out."], media: [["photo", "16/9", "early show", true]] },
-        { h: "My part", p: ["Named the band. Designed the logos, album art, merch and flyers. Ran social. Booked the shows."], media: [["graphic", "1/1", "logo"], ["graphic", "1/1", "album art"], ["photo", "1/1", "shirt"]] },
-        { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["Lineups changed and the sound moved with them, sometimes punky, sometimes folky, sometimes electronic. What we were saying always came first."] },
-        { h: "How it grew", p: ["Real studios, tighter arrangements, shows with touring bands, and a scene in Richmond somewhere between hardcore, folk and rock."], media: [["video", "16/9", "video", true]] },
+        { h: "Where it started", p: ["Freshman roommates who both played instruments and wrote bad songs. Neither of us could make the band alone, so we had to figure out how to make it together."], media: [["photo", "16/9", "early show", true]] },
+        { h: "Writing together", p: ["Two people with different tastes writing one song means a lot of arguing. Every song is a negotiation: whose riff, whose lyric, what gets cut.", "I learned to fight for an idea, and to let it go when something better showed up. Some of our best parts came from ideas I'd have cut on my own."] },
+        { h: "Whatever the band needed", p: ["Outside the songs, I took on whatever kept us moving. I named the band, designed the logos, album art, merch and flyers, ran our social and booked the shows."], media: [["graphic", "1/1", "logo"], ["graphic", "1/1", "album art"], ["photo", "1/1", "shirt"]] },
+        { h: "When it got hard", p: ["Lineups changed. Members came and went, and every time we had to learn how to play together again. The sound moved with them: sometimes punky, sometimes folky, sometimes electronic.", "What we were saying stayed the same, and we kept going."] },
+        { h: "Showing up", p: ["Six years of practices, shows and releases, most of them with no one watching. The band lasted because we kept showing up when it wasn't exciting."] },
+        { h: "How it grew", p: ["Real studios, tighter arrangements, shows with touring bands, and a place in a Richmond scene somewhere between hardcore, folk and rock. 400K+ streams, and one TikTok past half a million views."], media: [["video", "16/9", "video", true]] },
+        { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["It's a process full of friction: different tastes, strong opinions, compromises nobody loves at first. The good stuff comes out the other side of that, not around it.", "That's how I work now, in a band or anywhere else."] },
         { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
       ] },
     { name: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
       stats: [["1", "brief, ready for a creative team"], ["spec", "unsolicited, self-initiated"]],
       secs: [
-        { h: "The problem", p: ["AI answers are built on Wikipedia, and they're replacing visits to it. It's used more than ever and visited less. Fewer visits means fewer donors and fewer editors."] },
-        { h: "The obvious answer", p: ["Fight the chatbots head on. Win back the spot as the place to go for answers."] },
-        { h: "What I noticed", p: ["I made an account and went past the surface: talk pages, edit histories, polite arguments about commas. The answer is the least interesting part of Wikipedia. My first edit was removing a comma."], media: [["photo", "16/9", "screenshot: my first edit", true]] },
-        { h: "The insight", pull: "An answer is only the beginning." },
-        { h: "The brief", brief: [["Business problem", "AI-generated answers are diverting Wikipedia's traffic, threatening the pipeline of donors and contributors that sustains it."], ["Objective", "Make visiting Wikipedia an intentional choice."], ["Audience", "Curious people who have over-optimized their lives."], ["Human problem", "Summarized answers satisfy immediate curiosity but leave little room for discovery."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Show people what they stand to discover beyond the answer on Wikipedia."]] },
-        { h: "Where creative could take it", dirs: [["Things you'd never think to ask", "“I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post."]] },
+        { h: "The problem", p: ["Wikipedia is shrinking. Fewer people visit it, and that's a bigger problem than it sounds, because visits are how Wikipedia stays alive. Readers become donors. Readers become editors. Fewer visits means less money and fewer people keeping it accurate."] },
+        { h: "Why it's happening", p: ["AI answers are built on Wikipedia, and they're replacing visits to it. The question gets answered on the search page or in a chat window, and nobody clicks through to the source."],
+          facts: [["~8%", "fewer human pageviews on Wikipedia in 2025 than the year before.", "Wikimedia Foundation, Oct. 2025"], ["Half", "as many clicks to websites when Google shows an AI summary (8% of searches vs. 15%).", "Pew Research Center, July 2025"], ["~$10", "the average donation. Wikipedia runs mostly on small gifts from its readers.", "Wikimedia fundraising report, 2024–25"]] },
+        { h: "Why it's worth saving", p: ["Information has never been easier to get, or harder to trust. Chatbots answer with the same confidence whether they're right or wrong. Social feeds reward whatever travels fastest.", "Wikipedia is one of the last big corners of the internet where the truth is argued over in public, every claim needs a source, and a real person stands behind every sentence."] },
+        { h: "The obvious answer", p: ["Fight back as the place to go for answers. Faster search, quicker summaries, a chatbot of its own.", "But that's a race Wikipedia can't win. Speed, scale and convenience are exactly what AI is built for, and it's using Wikipedia's own work to do it."] },
+        { h: "What I noticed", p: ["People didn't stop being curious. Their curiosity got cut short by systems built to end it as fast as possible: ask, get the answer, move on.", "So I made an account and went past the surface: talk pages, edit histories, polite arguments about commas. The answer turned out to be the least interesting part of Wikipedia. (My first edit was removing a comma.)"], media: [["photo", "16/9", "screenshot: my first edit", true]] },
+        { h: "The insight", pull: "An answer is only the beginning.", p: ["A chatbot's answer is a dead end: you ask, it answers, you leave. On Wikipedia, the answer is where it starts. Every page links somewhere you didn't plan to go, every claim leads to a source, and every sentence comes from a person who cared enough to get it right.", "The best part is usually something you'd never have thought to ask."] },
+        { h: "The shift", pull: "The scenic route for curious minds.", p: ["To save Wikipedia, it has to stop competing as the place to go for answers. That's a big change for the world's reference site, but it's the one race it can win.", "Everything else online is now built to hand you the answer and send you on your way. Wikipedia can be the opposite: where you go when you want more than the answer. Every trip down a rabbit hole is a visit, and visits are what keep it alive."] },
+        { h: "The brief", brief: [["Business problem", "AI answers are replacing visits to Wikipedia, and visits are where its donors and editors come from."], ["Objective", "Make visiting Wikipedia an intentional choice again."], ["Audience", "Curious people whose curiosity keeps getting cut short by instant answers."], ["Human problem", "Instant answers end curiosity before it gets interesting."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Stop competing as the place for answers. Make Wikipedia the scenic route for curious minds."]] },
+        { h: "Where creative could take it", p: ["Three ways to make the long way feel worth taking."], dirs: [["Things you'd never think to ask", "Real trips through Wikipedia, start to finish. “I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word. Proof that a person, not a machine, got it right."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post. The scenic route, turned into something people want to show off."]] },
         { h: "Research", p: ["It started with an NPR segment on Wikipedia quietly becoming the backbone of AI. Then a lot of reading, and a lot of time inside the site itself."], media: [["photo", "4/3", "reading notes"], ["photo", "4/3", "talk page excerpt"]] },
       ] },
   ];
+  // each project page opens with the same words as its line on the receipt: title, supporting line, and the small line under it
+  CASES.forEach((C, i) => { const it = MAIN.find((b) => b.id === "p" + i); if (!it) return; const [k, y] = it.sub.split(" · ");
+    C.name = it.l; C.kernel = it.note; C.kind = k; C.year = y || C.year; });
   const caseEl = document.getElementById("case"), caseBody = document.getElementById("caseBody"), caseNext = document.getElementById("caseNext");
   let caseI = -1;
   const media = (m) => m ? `<div class="media">${m.map(([k, r, label, span]) => `<div class="ph${span ? " span" : ""}" style="aspect-ratio:${r}">${k} · ${label}</div>`).join("")}</div>` : "";
@@ -758,7 +784,8 @@
       <div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>
       ${C.secs.map((S) => `<section class="sec"><h2>${S.h}</h2><div>
         ${S.pull ? `<p class="pull">${S.pull}</p>` : ""}${(S.p || []).map((t) => `<p>${t}</p>`).join("")}
-        ${S.brief ? `<dl class="brief">${S.brief.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>` : ""}
+        ${S.facts ? `<div class="facts">${S.facts.map(([b, t, src]) => `<div><b>${b}</b><span>${t}</span><small>${src}</small></div>`).join("")}</div>` : ""}
+        ${S.brief ? `<div class="slide"><div class="slide-top"><b>Creative brief</b><span>${C.name} · ${C.year}</span></div><dl class="brief">${S.brief.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="slide-foot"><span>Alex Schenk</span><span>Spec work</span></div></div>` : ""}
         ${S.dirs ? `<ul class="dirs">${S.dirs.map(([a, b]) => `<li>${a}<span>${b}</span></li>`).join("")}</ul>` : ""}
         ${media(S.media)}</div></section>`).join("")}`;
     caseNext.textContent = i === CASES.length - 1 ? "about →" : "next idea →";
