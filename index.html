@@ -141,6 +141,26 @@
   .brief dt, .brief dd { margin: 0; padding: 16px 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
   .brief dt { font: 11px/1.9 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); padding-right: 16px; }
   .brief dd { font: 500 clamp(18px, 1.9vw, 24px)/1.35 "Switzer"; color: var(--ink); }
+  /* the summary at the top of a project page, styled like an AI answer card on a search page: its own type, its own surface */
+  .aio { --hl: rgba(66, 133, 244, .28); position: relative; margin: 6vh 0 0; max-width: 44em; padding: 20px 24px 18px; border-radius: 18px; box-sizing: border-box;
+    background: #f2f5fb; color: #1f1f1f; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .aio::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: linear-gradient(115deg, #4f8cff, #9b6bff 35%, #ff6fa5 65%, #ffb04f); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  body.dark .aio { background: #1b1e24; color: #e9eaee; --hl: rgba(102, 157, 255, .36); }
+  .aio-h { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: 0; margin-bottom: 12px; }
+  .aio-h svg { width: 20px; height: 20px; flex: none; }
+  .aio-t { margin: 0; font-size: clamp(16px, 1.5vw, 18px); line-height: 1.65; }
+  /* the highlighter: a rounded marker stroke behind each line, drawn one line after another, the first sentence, then the last */
+  .aio-t { position: relative; isolation: isolate; }
+  .aio mark { color: inherit; background: none; }
+  .aio .hlb { position: absolute; z-index: -1; border-radius: 7px; background: var(--hl); clip-path: inset(0 100% 0 0 round 7px); pointer-events: none; }
+  .aio .hlb.on { clip-path: inset(0 0 0 0 round 7px); }
+  /* the source: just its icon, at the end of the paragraph */
+  .aio-src { display: inline-block; vertical-align: -.32em; margin-left: .35em; width: 1.3em; height: 1.3em; border-radius: 50%; line-height: 0; transition: transform .2s, box-shadow .2s; }
+  .aio-src svg { width: 100%; height: 100%; display: block; }
+  .aio-src:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .aio-src:focus-visible { outline: 2px solid #4285f4; outline-offset: 2px; }
+  .aio-src > span:last-child { min-width: 0; }
   /* the brief: a slide sitting on the page */
   .slide { background: var(--slide); border-radius: 6px; padding: clamp(20px, 3.2vw, 42px); aspect-ratio: 16 / 9; box-sizing: border-box; display: flex; flex-direction: column; gap: clamp(14px, 2vw, 22px);
     box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 18px 44px -14px rgba(0,0,0,.28); }
@@ -197,9 +217,9 @@
     <h2>Alex Schenk</h2>
     <p class="sr-only">Sees problems sideways. On screen, a receipt printer prints this list; with a keyboard or screen reader, use these links instead.</p>
     <ul>
-      <li><button data-case="0">Divorce isn't D.I.Y. · law firm campaign, +12%</button></li>
-      <li><button data-case="1">Phrases · six years of a band, 400K streams</button></li>
-      <li><button data-case="2">Wikipedia · brand strategy brief</button></li>
+      <li><button data-case="0">Wikipedia · brand strategy brief</button></li>
+      <li><button data-case="1">Divorce isn't D.I.Y. · law firm campaign, +12%</button></li>
+      <li><button data-case="2">Phrases · six years of a band, 400K streams</button></li>
     </ul><hr>
     <ul>
       <li><button id="kAbout">Print the about receipt</button></li>
@@ -264,9 +284,9 @@
     { t: "hr" },
     { t: "c", s: "— projects —" },
     { t: "gap", h: 4 },
-    { t: "item", l: "Divorce isn't D.I.Y.", r: "↗", rb: true, note: "The cheap option costs more.", sub: "law firm campaign · 2025–2026", id: "p0", bold: "semi" },
-    { t: "item", l: "Phrases The Band", r: "↗", rb: true, note: "Creativity doesn't happen in a vacuum.", sub: "Building a b(r)and · 2019–now", id: "p1", bold: "semi" },
-    { t: "item", l: "Wikipedia (spec)", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "brand strategy · 2026", id: "p2", bold: "semi" },
+    { t: "item", l: "Wikipedia (spec)", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "brand strategy · 2026", id: "p0", bold: "semi" },
+    { t: "item", l: "Divorce isn't D.I.Y.", r: "↗", rb: true, note: "The cheap option costs more.", sub: "law firm campaign · 2025–2026", id: "p1", bold: "semi" },
+    { t: "item", l: "Phrases The Band", r: "↗", rb: true, note: "Creativity doesn't happen in a vacuum.", sub: "Building a b(r)and · 2019–now", id: "p2", bold: "semi" },
     { t: "hr" },
     { t: "row", l: "subtotal", r: "numbers + people" },
     { t: "row", l: "total", r: "strategy", bold: true },
@@ -734,6 +754,23 @@
 
   // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
   const CASES = [
+    { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
+      overview: { text: "==Wikipedia has never been more useful, and fewer people are visiting it.== People now ask AI instead, and it answers in seconds, often quoting Wikipedia, but no one clicks through to the source. In a world built for efficiency, the fastest answer wins. For a site that runs on its readers' visits, donations and edits, that's a quiet crisis. This is a spec brand strategy for Wikipedia, built around one question: ==how do you get people to choose to visit again?==",
+        src: { name: "Wikipedia", title: "Artificial intelligence in Wikimedia projects", url: "https://en.wikipedia.org/wiki/Artificial_intelligence_in_Wikimedia_projects#Using_Wikipedia_for_artificial_intelligence" } },
+      stats: [],
+      secs: [
+        { h: "The problem", p: ["Wikipedia is shrinking. Fewer people visit it, and that's a bigger problem than it sounds, because visits are how Wikipedia stays alive. Readers become donors. Readers become editors. Fewer visits means less money and fewer people keeping it accurate."] },
+        { h: "Why it's happening", p: ["AI answers are built on Wikipedia, and they're replacing visits to it. The question gets answered on the search page or in a chat window, and nobody clicks through to the source."],
+          facts: [["~8%", "fewer human pageviews on Wikipedia in 2025 than the year before.", "Wikimedia Foundation, Oct. 2025"], ["Half", "as many clicks to websites when Google shows an AI summary (8% of searches vs. 15%).", "Pew Research Center, July 2025"], ["~$10", "the average donation. Wikipedia runs mostly on small gifts from its readers.", "Wikimedia fundraising report, 2024–25"]] },
+        { h: "Why it's worth saving", p: ["Information has never been easier to get, or harder to trust. Chatbots answer with the same confidence whether they're right or wrong. Social feeds reward whatever travels fastest.", "Wikipedia is one of the last big corners of the internet where the truth is argued over in public, every claim needs a source, and a real person stands behind every sentence."] },
+        { h: "The obvious answer", p: ["Fight back as the place to go for answers. Faster search, quicker summaries, a chatbot of its own.", "But that's a race Wikipedia can't win. Speed, scale and convenience are exactly what AI is built for, and it's using Wikipedia's own work to do it."] },
+        { h: "What I noticed", p: ["People didn't stop being curious. Their curiosity got cut short by systems built to end it as fast as possible: ask, get the answer, move on.", "So I made an account and went past the surface: talk pages, edit histories, polite arguments about commas. The answer turned out to be the least interesting part of Wikipedia. (My first edit was removing a comma.)"], media: [["photo", "16/9", "screenshot: my first edit", true]] },
+        { h: "The insight", pull: "An answer is only the beginning.", p: ["A chatbot's answer is a dead end: you ask, it answers, you leave. On Wikipedia, the answer is where it starts. Every page links somewhere you didn't plan to go, every claim leads to a source, and every sentence comes from a person who cared enough to get it right.", "The best part is usually something you'd never have thought to ask."] },
+        { h: "The shift", pull: "The scenic route for curious minds.", p: ["To save Wikipedia, it has to stop competing as the place to go for answers. That's a big change for the world's reference site, but it's the one race it can win.", "Everything else online is now built to hand you the answer and send you on your way. Wikipedia can be the opposite: where you go when you want more than the answer. Every trip down a rabbit hole is a visit, and visits are what keep it alive."] },
+        { h: "The brief", brief: [["Business problem", "AI answers are replacing visits to Wikipedia, and visits are where its donors and editors come from."], ["Objective", "Make visiting Wikipedia an intentional choice again."], ["Audience", "Curious people whose curiosity keeps getting cut short by instant answers."], ["Human problem", "Instant answers end curiosity before it gets interesting."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Stop competing as the place for answers. Make Wikipedia the scenic route for curious minds."]] },
+        { h: "Where creative could take it", p: ["Three ways to make the long way feel worth taking."], dirs: [["Things you'd never think to ask", "Real trips through Wikipedia, start to finish. “I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word. Proof that a person, not a machine, got it right."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post. The scenic route, turned into something people want to show off."]] },
+        { h: "Research", p: ["It started with an NPR segment on Wikipedia quietly becoming the backbone of AI. Then a lot of reading, and a lot of time inside the site itself."], media: [["photo", "4/3", "reading notes"], ["photo", "4/3", "talk page excerpt"]] },
+      ] },
     { name: "Divorce isn't D.I.Y.", kind: "Law firm campaign", year: "2025–2026", kernel: "The cheap option costs more.",
       stats: [["3 mos.", "December 2025–February 2026"], ["52k", "impressions across social channels"], ["+40%", "engagement vs average"], ["+12%", "divorce retentions over the run"]],
       secs: [
@@ -758,21 +795,6 @@
         { h: "What it taught me", pull: "Creativity doesn't happen in a vacuum.", p: ["It's a process full of friction: different tastes, strong opinions, compromises nobody loves at first. The good stuff comes out the other side of that, not around it.", "That's how I work now, in a band or anywhere else."] },
         { h: "Now", p: ["Still going. Our new EP, Matoaka, is about nostalgia shadowed by unease with the way things are."], media: [["photo", "4/5", "poster"], ["photo", "4/5", "live photo"], ["video", "4/5", "short video"]] },
       ] },
-    { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
-      stats: [["1", "brief, ready for a creative team"], ["spec", "unsolicited, self-initiated"]],
-      secs: [
-        { h: "The problem", p: ["Wikipedia is shrinking. Fewer people visit it, and that's a bigger problem than it sounds, because visits are how Wikipedia stays alive. Readers become donors. Readers become editors. Fewer visits means less money and fewer people keeping it accurate."] },
-        { h: "Why it's happening", p: ["AI answers are built on Wikipedia, and they're replacing visits to it. The question gets answered on the search page or in a chat window, and nobody clicks through to the source."],
-          facts: [["~8%", "fewer human pageviews on Wikipedia in 2025 than the year before.", "Wikimedia Foundation, Oct. 2025"], ["Half", "as many clicks to websites when Google shows an AI summary (8% of searches vs. 15%).", "Pew Research Center, July 2025"], ["~$10", "the average donation. Wikipedia runs mostly on small gifts from its readers.", "Wikimedia fundraising report, 2024–25"]] },
-        { h: "Why it's worth saving", p: ["Information has never been easier to get, or harder to trust. Chatbots answer with the same confidence whether they're right or wrong. Social feeds reward whatever travels fastest.", "Wikipedia is one of the last big corners of the internet where the truth is argued over in public, every claim needs a source, and a real person stands behind every sentence."] },
-        { h: "The obvious answer", p: ["Fight back as the place to go for answers. Faster search, quicker summaries, a chatbot of its own.", "But that's a race Wikipedia can't win. Speed, scale and convenience are exactly what AI is built for, and it's using Wikipedia's own work to do it."] },
-        { h: "What I noticed", p: ["People didn't stop being curious. Their curiosity got cut short by systems built to end it as fast as possible: ask, get the answer, move on.", "So I made an account and went past the surface: talk pages, edit histories, polite arguments about commas. The answer turned out to be the least interesting part of Wikipedia. (My first edit was removing a comma.)"], media: [["photo", "16/9", "screenshot: my first edit", true]] },
-        { h: "The insight", pull: "An answer is only the beginning.", p: ["A chatbot's answer is a dead end: you ask, it answers, you leave. On Wikipedia, the answer is where it starts. Every page links somewhere you didn't plan to go, every claim leads to a source, and every sentence comes from a person who cared enough to get it right.", "The best part is usually something you'd never have thought to ask."] },
-        { h: "The shift", pull: "The scenic route for curious minds.", p: ["To save Wikipedia, it has to stop competing as the place to go for answers. That's a big change for the world's reference site, but it's the one race it can win.", "Everything else online is now built to hand you the answer and send you on your way. Wikipedia can be the opposite: where you go when you want more than the answer. Every trip down a rabbit hole is a visit, and visits are what keep it alive."] },
-        { h: "The brief", brief: [["Business problem", "AI answers are replacing visits to Wikipedia, and visits are where its donors and editors come from."], ["Objective", "Make visiting Wikipedia an intentional choice again."], ["Audience", "Curious people whose curiosity keeps getting cut short by instant answers."], ["Human problem", "Instant answers end curiosity before it gets interesting."], ["Insight", "In the pursuit of knowledge, an answer is only the beginning."], ["Strategy", "Stop competing as the place for answers. Make Wikipedia the scenic route for curious minds."]] },
-        { h: "Where creative could take it", p: ["Three ways to make the long way feel worth taking."], dirs: [["Things you'd never think to ask", "Real trips through Wikipedia, start to finish. “I came looking for Frank Sinatra's hometown. I ended up learning why poodles have that haircut.”"], ["The people behind the page", "Short documentaries about the editors who argue, politely, over every word. Proof that a person, not a machine, got it right."], ["Share your rabbit hole", "A map of the path you took through Wikipedia, made to post. The scenic route, turned into something people want to show off."]] },
-        { h: "Research", p: ["It started with an NPR segment on Wikipedia quietly becoming the backbone of AI. Then a lot of reading, and a lot of time inside the site itself."], media: [["photo", "4/3", "reading notes"], ["photo", "4/3", "talk page excerpt"]] },
-      ] },
   ];
   // each project page opens with the same words as its line on the receipt: title, supporting line, and the small line under it
   CASES.forEach((C, i) => { const it = MAIN.find((b) => b.id === "p" + i); if (!it) return; const [k, y] = it.sub.split(" · ");
@@ -782,8 +804,11 @@
   const media = (m) => m ? `<div class="media">${m.map(([k, r, label, span]) => `<div class="ph${span ? " span" : ""}" style="aspect-ratio:${r}">${k} · ${label}</div>`).join("")}</div>` : "";
   function renderCase(i) {
     const C = CASES[i];
-    caseBody.innerHTML = `<div class="kick">${C.kind} · ${C.year}</div><h1>${C.name}</h1><p class="kernel">${C.kernel}</p>
-      <div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>
+    const O = C.overview, hl = (t) => t.replace(/==(.+?)==/g, (_, m) => `<mark>${m}</mark>`);
+    const aio = O ? `<aside class="aio" aria-label="AI overview"><div class="aio-h"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiog" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset=".5" stop-color="#9b6bff"/><stop offset="1" stop-color="#ff6fa5"/></linearGradient></defs><path fill="url(#aiog)" d="M12 2c.5 4.9 2.6 8.3 10 10-7.4 1.7-9.5 5.1-10 10-.5-4.9-2.6-8.3-10-10 7.4-1.7 9.5-5.1 10-10z"/></svg><span>AI Overview</span></div>
+      <p class="aio-t">${hl(O.text)}${O.src ? `<a class="aio-src" href="${O.src.url}" target="_blank" rel="noopener" aria-label="Source: ${O.src.name}, ${O.src.title}" title="${O.src.name} · ${O.src.title}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.4" fill="#fff" stroke="#c9ccd2" stroke-width="1.2"/><text x="12" y="12" dy=".35em" text-anchor="middle" font-family="'Linux Libertine','Hoefler Text',Georgia,'Times New Roman',serif" font-size="13.5" fill="#111">W</text></svg></a>` : ""}</p></aside>` : "";
+    caseBody.innerHTML = `<div class="kick">${C.kind} · ${C.year}</div><h1>${C.name}</h1><p class="kernel">${C.kernel}</p>${aio}
+      ${C.stats && C.stats.length ? `<div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>` : ""}
       ${C.secs.map((S) => `<section class="sec"><h2>${S.h}</h2><div>
         ${S.pull ? `<p class="pull">${S.pull}</p>` : ""}${(S.p || []).map((t) => `<p>${t}</p>`).join("")}
         ${S.facts ? `<div class="facts">${S.facts.map(([b, t, src]) => `<div><b>${b}</b><span>${t}</span><small>${src}</small></div>`).join("")}</div>` : ""}
@@ -792,6 +817,23 @@
         ${media(S.media)}</div></section>`).join("")}`;
     caseNext.textContent = i === CASES.length - 1 ? "about →" : "next idea →";
     caseEl.scrollTop = 0; caseEl.setAttribute("aria-label", C.name);
+    const card = caseBody.querySelector(".aio");
+    if (card) { let drawn = false;
+      // one stroke per line of each highlighted phrase, measured from the text itself
+      const strokes = (animate) => { const t = card.querySelector(".aio-t"), base = t.getBoundingClientRect(); t.querySelectorAll(".hlb").forEach((b) => b.remove());
+        let delay = 0;
+        t.querySelectorAll("mark").forEach((m) => { const rg = document.createRange(); rg.selectNodeContents(m);
+          const lines = []; [...rg.getClientRects()].forEach((r) => { if (r.width < 1) return; const L = lines.find((l) => Math.abs(l.top - r.top) < 4); if (L) { L.left = Math.min(L.left, r.left); L.right = Math.max(L.right, r.right); } else lines.push({ top: r.top, left: r.left, right: r.right, h: r.height }); });
+          const total = lines.reduce((a, l) => a + l.right - l.left, 0) || 1, dur = 1300;
+          lines.forEach((l) => { const b = document.createElement("span"); b.className = "hlb"; const pad = 4, w = l.right - l.left + pad * 2, d = dur * (l.right - l.left) / total;
+            Object.assign(b.style, { left: l.left - base.left - pad + "px", top: l.top - base.top - l.h * .06 + "px", width: w + "px", height: l.h * 1.12 + "px" });
+            if (animate) { b.style.transition = `clip-path ${d}ms ${delay === 0 ? "cubic-bezier(.5,0,.6,1)" : "linear"} ${delay}ms`; delay += d; } else b.classList.add("on");
+            t.appendChild(b); });
+          if (animate) delay += 250; });
+        if (animate) requestAnimationFrame(() => requestAnimationFrame(() => t.querySelectorAll(".hlb").forEach((b) => b.classList.add("on")))); };
+      const go = () => { drawn = true; strokes(!RM.matches); };
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(go, 500); } }, { root: caseEl, threshold: .6 }); io.observe(card);
+      new ResizeObserver(() => { if (drawn) strokes(false); }).observe(card.querySelector(".aio-t")); }
     if (!RM.matches) flickerChars(splitChars(caseBody.querySelector("h1")).filter((c) => c.textContent.trim()), 500, 120, "case", .75);
   }
   function openCase(i) { const a = document.activeElement; if (caseI < 0) opener = a && a !== document.body ? a : null;
