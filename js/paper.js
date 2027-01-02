@@ -417,6 +417,15 @@
     }
 
     let stick = 0, wavePh = 0, calmT = -1e9;
+    // the printer is solid: torn-off paper can't be pushed back up through the slot. It stops at the mouth where the receipt
+    // comes out (and there it meets the hanging receipt, which the collisions above make give way)
+    // (measured where the paper is drawn: paper lifted toward you is drawn a touch larger, so it must stop a touch lower to look right)
+    const MOUTH = 30, mouthY = (z) => H / 2 + (slotY + 2 - H / 2) * (F - z) / F;
+    function printerBox() {
+      const x0 = slotX - pw / 2 - MOUTH, x1 = slotX + pw / 2 + MOUTH;
+      for (let r = 0; r <= topTear; r++) { if (rowState[r] !== 1) continue;
+        for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3, z = P[i + 2], s = F / (F - z), sx = W / 2 + (P[i] - W / 2) * s, sy = H / 2 + (P[i + 1] - H / 2) * s;
+          if (sx > x0 && sx < x1 && sy < slotY + 2 && sy > slotY - 110) { const m = mouthY(z); P[i + 1] = m; if (Ov[i + 1] > m) Ov[i + 1] = m; Ov[i] += (P[i] - Ov[i]) * .35; } } } }
     function step(dt) {
       const g = 1850 * dt * dt, cs = pw / (COLS - 1);
       // feed: the printer ratchets out in small bursts; visual feed eases toward it
@@ -489,6 +498,7 @@
       // hanging paper can't be pushed up into itself: lifting it toward the printer gives way like a rubber band
       // once the held point is a little over halfway up the paper above it
       let ty = hold ? hold.y : 0;
+      if (hold && heldPiece >= 0 && Math.abs(hold.x - slotX) < pw / 2 + MOUTH) { const m = mouthY(hold.z); if (ty < m) ty = m; }   // a torn piece stops at the printer's mouth
       if (hold && heldPiece < 0) { const hr = (hold.i / COLS) | 0, slack = Rv > .5 ? Math.max(0, Rv - bunchH(Rv)) : 0;
         const yMin = slotY + Math.max(12, (Lv - hr * ROW - slack) * .7); if (ty < yMin) ty = yMin - (yMin - ty) * .12; }
       const pull = (f, fz) => { const i = hold.i * 3; let dx = (hold.x - P[i]) * f, dy = (ty - P[i + 1]) * f;
@@ -513,13 +523,14 @@
       collide(2.5);
       // the wall
       for (let r = 0; r < nRows; r++) { if (rowState[r] !== 1) continue; for (let c = 0; c < COLS; c++) { const i = (r * COLS + c) * 3; if (P[i + 2] < WALL + 2) { P[i + 2] = WALL + 2; Ov[i] += (P[i] - Ov[i]) * .2; Ov[i + 1] += (P[i + 1] - Ov[i + 1]) * .2; } } }
+      printerBox();
       // paper doesn't stretch: walk down each column from the printer and hold every row at its rest length
       for (let r = nRows - 2; r >= 0; r--) { if (rowState[r] !== 1) continue; 
         for (let c = 0; c < COLS; c++) { const k = vk[r * COLS + c]; if (cOff[k]) continue; const a = (r * COLS + c) * 3, b = a + COLS * 3;
           const dx = P[a] - P[b], dy = P[a + 1] - P[b + 1], dz = P[a + 2] - P[b + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), L = crest[k] * 1.004;
           if (d > L) { const f = L / d, nx = P[b] + dx * f, ny = P[b + 1] + dy * f, nz = P[b + 2] + dz * f;
             Ov[a] += nx - P[a]; Ov[a + 1] += ny - P[a + 1]; Ov[a + 2] += nz - P[a + 2]; P[a] = nx; P[a + 1] = ny; P[a + 2] = nz; } } }
-      collide();
+      collide(); printerBox();
       // a torn receipt in the hand drops once it's pulled out past either side of the printer
       if (hold && heldPiece >= 0) { const hx = P[hold.i * 3], edge = pw / 2 + 22;
         if (hx < slotX - edge || hx > slotX + edge) { hold = null; calm(heldPiece); } }

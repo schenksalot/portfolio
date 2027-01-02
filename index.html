@@ -41,9 +41,10 @@
   #printer { position: absolute; z-index: 4; }   /* the name, printer, controls and receipt all sit in the page (not fixed), so a pinch-zoom moves them together */
   #printer svg { display: block; overflow: visible; }
   #btn { cursor: pointer; }
-  #btn .cap { transition: transform .08s; transform-box: fill-box; }
-  #btn:active .cap { transform: translateY(1.6px); }
-  #btn:active .capShadow { opacity: .2; }
+  #btn .cap { transition: transform .12s cubic-bezier(.3, 1.6, .5, 1); transform-box: fill-box; }
+  #btn:active .cap { transform: translateY(1.9px) scale(.985); transition-duration: .05s; }
+  #btn .capShadow { transition: opacity .12s, transform .12s; transform-box: fill-box; }
+  #btn:active .capShadow { opacity: .15; transform: translateY(-1px); transition-duration: .05s; }
   .blink { animation: blink 2.8s steps(1, end) infinite; }
   @keyframes blink { 0%, 64% { opacity: 1; } 65%, 72% { opacity: .2; } 73%, 80% { opacity: 1; } 81%, 88% { opacity: .2; } 89% { opacity: 1; } }
   .bar:not(.placed) { visibility: hidden; opacity: 0; }   /* hidden until the layout has put them in their place, then they fade in there */
@@ -276,7 +277,7 @@
     walk(node); return [...node.querySelectorAll(".ch")];
   };
 </script>
-<script src="js/paper.js?v=20270125"></script>
+<script src="js/paper.js?v=20270127"></script>
 <script>
   const PHONE = "5749044972", EMAIL = "c.alex.schenk@gmail.com";
   const LINKS = { LinkedIn: "https://www.linkedin.com/in/charlesalexanderschenk/", Instagram: "https://www.instagram.com/schenksalot/", Resume: "assets/docs/alex-schenk-resume.pdf?v=20261225" };
@@ -295,7 +296,7 @@
     { t: "hr" },
     { t: "c", s: "— projects —" },
     { t: "gap", h: 4 },
-    { t: "item", l: "Wikipedia", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "spec brand strategy · 2026", id: "p0", bold: "semi" },
+    { t: "item", l: "Wikipedia", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "spec brand strategy · 2027", id: "p0", bold: "semi" },
     { t: "item", l: "Divorce isn't D.I.Y.", r: "↗", rb: true, note: "The cheap option costs more.", sub: "law firm campaign · 2025–2026", id: "p1", bold: "semi" },
     { t: "item", l: "Phrases The Band", r: "↗", rb: true, note: "Creativity doesn't happen in a vacuum.", sub: "Building a b(r)and · 2019–now", id: "p2", bold: "semi" },
     { t: "hr" },
@@ -372,6 +373,23 @@
         <linearGradient id="gbounce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
         <linearGradient id="grim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".85" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
         <filter id="fs1" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation=".8"/></filter>
+        <!-- fine texture in the plastic: a faint, even grain that stops the black reading as a flat fill -->
+        <filter id="ftex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/>
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 -.18"/></filter>
+        <!-- the button well: a recess with its shadow falling inside, from the top -->
+        <filter id="fwell" x="-20%" y="-30%" width="140%" height="160%"><feOffset in="SourceAlpha" dy="1.6" result="o"/><feGaussianBlur in="o" stdDeviation="1.3" result="b"/>
+          <feComposite in="SourceAlpha" in2="b" operator="out" result="i"/><feFlood flood-color="#000" flood-opacity=".95"/><feComposite in2="i" operator="in" result="sh"/>
+          <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sh"/></feMerge></filter>
+        <linearGradient id="gcap2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55565c"/><stop offset=".12" stop-color="#3a3b40"/><stop offset=".55" stop-color="#25262a"/><stop offset="1" stop-color="#151518"/></linearGradient>
+        <radialGradient id="gdome" cx=".38" cy=".18" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gchamf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".2" stop-color="#fff" stop-opacity=".08"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>
+        <radialGradient id="gbez" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#2b2c30"/><stop offset="1" stop-color="#050506"/></radialGradient>
+        <radialGradient id="glens" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+        <filter id="fink" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation=".12" result="s"/>
+          <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.7 1.3" result="m"/>
+          <feComposite in="s" in2="m" operator="in"/></filter>
+        <filter id="fglow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2.6"/></filter>
+        <linearGradient id="gmatte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121215"/><stop offset=".5" stop-color="#0b0b0d"/><stop offset="1" stop-color="#1c1c20"/></linearGradient>
       </defs>
       <!-- shadow: a broad soft one on the wall plus a tight contact shadow right under the body -->
       <rect x="22" y="26" width="${W - 44}" height="70" rx="18" fill="#000" opacity=".22" filter="url(#fb3)" transform="translate(7 9)"/>
@@ -382,34 +400,44 @@
       <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="url(#gs)"/>
       <g clip-path="url(#cb)">
         <!-- the room's softbox reflected in the top surface: soft core, crisp lower edge, as in a clear coat -->
-        <path d="M${W * .07} -2 H${W * .6} L${W * .555} 21 H${W * .095} Z" fill="url(#gsoft)" filter="url(#fb2)" opacity=".8"/>
-        <path d="M${W * .085} 3 H${W * .585} L${W * .558} 20.5 H${W * .098} Z" fill="url(#gsoft)" opacity=".34"/>
+        <path d="M${W * .07} -2 H${W * .6} L${W * .555} 21 H${W * .095} Z" fill="url(#gsoft)" filter="url(#fb2)" opacity=".55"/>
+        <path d="M${W * .085} 3 H${W * .585} L${W * .558} 20.5 H${W * .098} Z" fill="url(#gsoft)" opacity=".2"/>
         <!-- a second, smaller window further right -->
         <path d="M${W * .64} -2 H${W * .76} L${W * .745} 15 H${W * .645} Z" fill="url(#gsoft)" filter="url(#fb2)" opacity=".22"/>
         <!-- the diagonal sweep a glossy curve picks up, and a faint floor bounce on the lower edge -->
         <rect x="3" y="1" width="${W - 6}" height="86" fill="url(#gsweep)"/>
         <rect x="3" y="70" width="${W - 6}" height="18" fill="url(#gbounce)"/>
+        <rect x="3" y="1" width="${W - 6}" height="86" filter="url(#ftex)" opacity=".05" style="mix-blend-mode:screen"/>
       </g>
       <!-- rounded edges catching the light (lit bevel), then the fresnel rim along the top -->
       <rect x="3" y="1" width="${W - 6}" height="86" rx="15" fill="#000" filter="url(#fbev)" opacity=".9" style="mix-blend-mode:screen"/>
       <rect x="3.5" y="1.5" width="${W - 7}" height="85" rx="14.5" fill="none" stroke="url(#grim)" stroke-width="1"/>
       <path d="M16 1.7 H${W - 16}" stroke="rgba(255,255,255,.75)" stroke-width=".7" stroke-linecap="round"/>
       <!-- seam between the lid and the base -->
-      <path d="M5 50 H${W - 5}" stroke="rgba(0,0,0,.95)" stroke-width="1.3"/><path d="M5 51.4 H${W - 5}" stroke="rgba(255,255,255,.2)" stroke-width=".6"/>
+      <path d="M5 50 H${W - 5}" stroke="rgba(0,0,0,.95)" stroke-width="1.6"/><path d="M5 48.9 H${W - 5}" stroke="rgba(255,255,255,.1)" stroke-width=".5"/>
+      <rect x="4" y="51" width="${W - 8}" height="3.2" fill="#000" opacity=".55" filter="url(#fs1)"/><path d="M5 51.6 H${W - 5}" stroke="rgba(255,255,255,.14)" stroke-width=".5"/>
+      <!-- vent slots on the lid, where a real thermal printer breathes -->
+      ${Array.from({ length: 7 }, (_, k) => { const x = 24 + k * 6.2; return `<rect x="${x}" y="31" width="2.6" height="11" rx="1.3" fill="#020203"/><rect x="${x}" y="31" width="2.6" height="11" rx="1.3" fill="none" stroke="rgba(255,255,255,.09)" stroke-width=".45"/><path d="M${x + .5} 41.6 H${x + 2.1}" stroke="rgba(255,255,255,.16)" stroke-width=".45" stroke-linecap="round"/>`; }).join("")}
       <path d="M3 58 H${W - 3} V72 Q${W - 3} 87 ${W - 18} 87 H18 Q3 87 3 72 Z" fill="url(#gl)"/>
+      <path d="M3 58 H${W - 3} V72 Q${W - 3} 87 ${W - 18} 87 H18 Q3 87 3 72 Z" fill="url(#gmatte)" opacity=".55"/>
+      <path d="M3 58 H${W - 3} V72 Q${W - 3} 87 ${W - 18} 87 H18 Q3 87 3 72 Z" filter="url(#ftex)" opacity=".09" style="mix-blend-mode:screen"/>
       <path d="M4 58.3 H${W - 4}" stroke="rgba(255,255,255,.26)" stroke-width=".6"/>
       <path d="M${W * .12} 59.6 H${W * .5}" stroke="#fff" stroke-opacity=".1" stroke-width="2.2" stroke-linecap="round" filter="url(#fs1)"/>
       ${screw(16, 70)}${screw(W - 16, 70)}
-      <circle cx="${bx - 36}" cy="27" r="3.4" fill="#050506"/><circle cx="${bx - 36}" cy="27" r="2.4" style="fill:${ledCol}" class="${state === "ready" ? "blink" : ""}"/><circle cx="${bx - 36.7}" cy="26.3" r=".7" fill="#fff" opacity=".6"/>
+      <circle cx="${bx - 36}" cy="27" r="4" fill="url(#gbez)"/><circle cx="${bx - 36}" cy="27" r="4" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".5"/>
+      <g class="${state === "ready" ? "blink" : ""}"><circle cx="${bx - 36}" cy="27" r="5.5" style="fill:${ledCol}" opacity=".55" filter="url(#fglow)"/><circle cx="${bx - 36}" cy="27" r="2.5" style="fill:${ledCol}"/></g>
+      <circle cx="${bx - 36}" cy="27" r="2.5" fill="url(#glens)"/><ellipse cx="${bx - 36.8}" cy="26.1" rx=".9" ry=".6" fill="#fff" opacity=".75"/>
       <g id="btn" transform="translate(${bx} 27.5) scale(1.25) translate(${-bx} -27.5)">
-        <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="#040405"/>
-        <rect x="${bx - 21}" y="16.5" width="42" height="22" rx="6" fill="none" stroke="rgba(255,255,255,.12)" stroke-width=".8"/>
-        <rect class="capShadow" x="${bx - 18}" y="20.5" width="36" height="16" rx="4.5" fill="#000" opacity=".6"/>
+        <rect x="${bx - 21.5}" y="16" width="43" height="23" rx="6.5" fill="#040405" filter="url(#fwell)"/>
+        <rect x="${bx - 21.5}" y="16" width="43" height="23" rx="6.5" fill="none" stroke="rgba(255,255,255,.13)" stroke-width=".6"/>
+        <path d="M${bx - 15} 38.7 H${bx + 15}" stroke="rgba(255,255,255,.12)" stroke-width=".5" stroke-linecap="round"/>
+        <rect class="capShadow" x="${bx - 18}" y="21" width="36" height="16" rx="4.8" fill="#000" opacity=".7" filter="url(#fs1)"/>
         <g class="cap">
-          <rect x="${bx - 18}" y="18.4" width="36" height="16" rx="4.5" fill="url(#gcap)"/>
-          <rect x="${bx - 17}" y="18.9" width="34" height="6" rx="3" fill="#fff" opacity=".13"/>
-          <rect x="${bx - 16.5}" y="19.1" width="33" height=".9" rx=".45" fill="rgba(255,255,255,.5)"/>
-          <text x="${bx}" y="29.4" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.6" font-weight="700" letter-spacing="1.3" fill="rgba(255,255,255,.85)">PRINT</text>
+          <rect x="${bx - 18}" y="18.2" width="36" height="16.2" rx="4.8" fill="url(#gcap2)"/>
+          <text x="${bx}" y="29.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="800" letter-spacing=".7" fill="#e2dfd7" opacity=".86" filter="url(#fink)">PRINT</text>
+          <rect x="${bx - 18}" y="18.2" width="36" height="16.2" rx="4.8" fill="url(#gdome)"/>
+          <rect x="${bx - 18}" y="18.2" width="36" height="16.2" rx="4.8" fill="none" stroke="url(#gchamf)" stroke-width=".8"/>
+          <rect x="${bx - 18}" y="18.2" width="36" height="16.2" rx="4.8" filter="url(#ftex)" opacity=".12" style="mix-blend-mode:screen"/>
         </g>
         <rect x="${bx - 24}" y="12" width="48" height="30" fill="transparent"/>
       </g>
@@ -765,8 +793,8 @@
 
   // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
   const CASES = [
-    { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
-      overview: { text: "Wikipedia is a free online encyclopedia. Its ==human readership is declining== as more ==people get answers from AI==. Those answers often draw on Wikipedia, but almost nobody clicks through to the source. Fewer visits could mean fewer editors and donors. This case study proposes a solution.",
+    { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2027", kernel: "An answer is only the beginning.",
+      overview: { text: "Wikipedia is a free online encyclopedia. ==Its human readership is declining as more people get answers from AI.== Those answers often draw on Wikipedia, but almost nobody clicks through to the source. Fewer visits could mean fewer editors and donors. This case study proposes a solution.",
 
         src: { name: "Wikipedia", title: "Artificial intelligence in Wikimedia projects", url: "https://en.wikipedia.org/wiki/Artificial_intelligence_in_Wikimedia_projects#Using_Wikipedia_for_artificial_intelligence" } },
       stats: [],
@@ -835,7 +863,7 @@
     if (card) card.querySelectorAll(".aio-fb button").forEach((btn) => btn.addEventListener("mousedown", (e) => { if (e.detail > 1) e.preventDefault(); }));
     if (card) card.querySelectorAll(".aio-fb button").forEach((btn, _, all) => btn.onclick = () => { const on = btn.getAttribute("aria-pressed") !== "true";
       all.forEach((o) => o.setAttribute("aria-pressed", "false")); btn.setAttribute("aria-pressed", on ? "true" : "false"); Sound.tick();
-      const thx = card.querySelector(".aio-thx"); thx.textContent = on ? "Thanks for the feedback" : ""; thx.classList.toggle("on", on); });
+      const thx = card.querySelector(".aio-thx"); thx.innerHTML = !on ? "" : btn.classList.contains("up") ? "Was it <em>really</em>?" : "Agreed. Keep reading."; thx.classList.toggle("on", on); });
     if (card) { let drawn = false;
       // one stroke per line of each highlighted phrase, measured from the text itself
       const strokes = (animate) => { const t = card.querySelector(".aio-t"), base = t.getBoundingClientRect(); t.querySelectorAll(".hlb").forEach((b) => b.remove());
