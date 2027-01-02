@@ -155,6 +155,17 @@
   .aio mark { color: inherit; background: none; }
   .aio .hlb { position: absolute; z-index: -1; border-radius: 7px; background: var(--hl); clip-path: inset(0 100% 0 0 round 7px); pointer-events: none; }
   .aio .hlb.on { clip-path: inset(0 0 0 0 round 7px); }
+  /* was this helpful? */
+  .aio-fb { display: flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 13px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .aio-fb > span:first-child { opacity: .75; margin-right: 6px; }
+  .aio-fb button { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: inherit; opacity: .75; transition: background .2s, opacity .2s, color .2s; }
+  .aio-fb button:hover { background: rgba(60, 64, 67, .08); opacity: 1; } body.dark .aio-fb button:hover { background: rgba(255, 255, 255, .08); }
+  .aio-fb button:focus-visible { outline: 2px solid #4285f4; outline-offset: 1px; }
+  .aio-fb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .aio-fb button.down svg { transform: rotate(180deg); }
+  .aio-fb button[aria-pressed="true"] { color: #4285f4; opacity: 1; } .aio-fb button[aria-pressed="true"] svg { fill: currentColor; fill-opacity: .18; }
+  body.dark .aio-fb button[aria-pressed="true"] { color: #8ab4f8; }
+  .aio-thx { margin-left: 6px; opacity: 0; transition: opacity .3s; } .aio-thx.on { opacity: .75; }
   /* the source: just its icon, at the end of the paragraph */
   .aio-src { display: inline-block; vertical-align: -.32em; margin-left: .35em; width: 1.3em; height: 1.3em; border-radius: 50%; line-height: 0; transition: transform .2s, box-shadow .2s; }
   .aio-src svg { width: 100%; height: 100%; display: block; }
@@ -217,7 +228,7 @@
     <h2>Alex Schenk</h2>
     <p class="sr-only">Sees problems sideways. On screen, a receipt printer prints this list; with a keyboard or screen reader, use these links instead.</p>
     <ul>
-      <li><button data-case="0">Wikipedia · brand strategy brief</button></li>
+      <li><button data-case="0">Wikipedia · spec brand strategy</button></li>
       <li><button data-case="1">Divorce isn't D.I.Y. · law firm campaign, +12%</button></li>
       <li><button data-case="2">Phrases · six years of a band, 400K streams</button></li>
     </ul><hr>
@@ -284,7 +295,7 @@
     { t: "hr" },
     { t: "c", s: "— projects —" },
     { t: "gap", h: 4 },
-    { t: "item", l: "Wikipedia (spec)", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "brand strategy · 2026", id: "p0", bold: "semi" },
+    { t: "item", l: "Wikipedia", r: "↗", rb: true, note: "The answer is only the beginning.", sub: "spec brand strategy · 2026", id: "p0", bold: "semi" },
     { t: "item", l: "Divorce isn't D.I.Y.", r: "↗", rb: true, note: "The cheap option costs more.", sub: "law firm campaign · 2025–2026", id: "p1", bold: "semi" },
     { t: "item", l: "Phrases The Band", r: "↗", rb: true, note: "Creativity doesn't happen in a vacuum.", sub: "Building a b(r)and · 2019–now", id: "p2", bold: "semi" },
     { t: "hr" },
@@ -755,7 +766,8 @@
   // ------------------------------------------------------------------ case studies (filler copy and media slots for now)
   const CASES = [
     { name: "Wikipedia", title: "Wikipedia", kind: "Brand strategy, spec", year: "2026", kernel: "An answer is only the beginning.",
-      overview: { text: "==Wikipedia has never been more useful, and fewer people are visiting it.== People now ask AI instead, and it answers in seconds, often quoting Wikipedia, but no one clicks through to the source. In a world built for efficiency, the fastest answer wins. For a site that runs on its readers' visits, donations and edits, that's a quiet crisis. This is a spec brand strategy for Wikipedia, built around one question: ==how do you get people to choose to visit again?==",
+      overview: { text: "Wikipedia is a free online encyclopedia. Its ==human readership is declining== as more ==people get answers from AI==. Those answers often draw on Wikipedia, but almost nobody clicks through to the source. Fewer visits could mean fewer editors and donors. This case study proposes a solution.",
+
         src: { name: "Wikipedia", title: "Artificial intelligence in Wikimedia projects", url: "https://en.wikipedia.org/wiki/Artificial_intelligence_in_Wikimedia_projects#Using_Wikipedia_for_artificial_intelligence" } },
       stats: [],
       secs: [
@@ -806,7 +818,8 @@
     const C = CASES[i];
     const O = C.overview, hl = (t) => t.replace(/==(.+?)==/g, (_, m) => `<mark>${m}</mark>`);
     const aio = O ? `<aside class="aio" aria-label="AI overview"><div class="aio-h"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiog" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset=".5" stop-color="#9b6bff"/><stop offset="1" stop-color="#ff6fa5"/></linearGradient></defs><path fill="url(#aiog)" d="M12 2c.5 4.9 2.6 8.3 10 10-7.4 1.7-9.5 5.1-10 10-.5-4.9-2.6-8.3-10-10 7.4-1.7 9.5-5.1 10-10z"/></svg><span>AI Overview</span></div>
-      <p class="aio-t">${hl(O.text)}${O.src ? `<a class="aio-src" href="${O.src.url}" target="_blank" rel="noopener" aria-label="Source: ${O.src.name}, ${O.src.title}" title="${O.src.name} · ${O.src.title}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.4" fill="#fff" stroke="#c9ccd2" stroke-width="1.2"/><text x="12" y="12" dy=".35em" text-anchor="middle" font-family="'Linux Libertine','Hoefler Text',Georgia,'Times New Roman',serif" font-size="13.5" fill="#111">W</text></svg></a>` : ""}</p></aside>` : "";
+      <p class="aio-t">${hl(O.text)}${O.src ? `<a class="aio-src" href="${O.src.url}" target="_blank" rel="noopener" aria-label="Source: ${O.src.name}, ${O.src.title}" title="${O.src.name} · ${O.src.title}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.4" fill="#fff" stroke="#c9ccd2" stroke-width="1.2"/><text x="12" y="12" dy=".35em" text-anchor="middle" font-family="'Linux Libertine','Hoefler Text',Georgia,'Times New Roman',serif" font-size="13.5" fill="#111">W</text></svg></a>` : ""}</p>
+      <div class="aio-fb"><span>Was this helpful?</span>${["up", "down"].map((k) => `<button type="button" class="${k}" aria-pressed="false" aria-label="${k === "up" ? "Yes, this was helpful" : "No, this wasn't helpful"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0 3.6-6.3a1.6 1.6 0 0 1 3 .9l-.6 3.9h5a2 2 0 0 1 2 2.3l-1.1 6.6a2 2 0 0 1-2 1.6H7"/></svg></button>`).join("")}<span class="aio-thx" aria-live="polite"></span></div></aside>` : "";
     caseBody.innerHTML = `<div class="kick">${C.kind} · ${C.year}</div><h1>${C.name}</h1><p class="kernel">${C.kernel}</p>${aio}
       ${C.stats && C.stats.length ? `<div class="stats">${C.stats.map(([b, t]) => `<div><b>${b}</b>${t}</div>`).join("")}</div>` : ""}
       ${C.secs.map((S) => `<section class="sec"><h2>${S.h}</h2><div>
@@ -818,15 +831,23 @@
     caseNext.textContent = i === CASES.length - 1 ? "about →" : "next idea →";
     caseEl.scrollTop = 0; caseEl.setAttribute("aria-label", C.name);
     const card = caseBody.querySelector(".aio");
+    // quick taps on the thumbs shouldn't select the text around them
+    if (card) card.querySelectorAll(".aio-fb button").forEach((btn) => btn.addEventListener("mousedown", (e) => { if (e.detail > 1) e.preventDefault(); }));
+    if (card) card.querySelectorAll(".aio-fb button").forEach((btn, _, all) => btn.onclick = () => { const on = btn.getAttribute("aria-pressed") !== "true";
+      all.forEach((o) => o.setAttribute("aria-pressed", "false")); btn.setAttribute("aria-pressed", on ? "true" : "false"); Sound.tick();
+      const thx = card.querySelector(".aio-thx"); thx.textContent = on ? "Thanks for the feedback" : ""; thx.classList.toggle("on", on); });
     if (card) { let drawn = false;
       // one stroke per line of each highlighted phrase, measured from the text itself
       const strokes = (animate) => { const t = card.querySelector(".aio-t"), base = t.getBoundingClientRect(); t.querySelectorAll(".hlb").forEach((b) => b.remove());
         let delay = 0;
+        const cx = strokes.cx || (strokes.cx = document.createElement("canvas").getContext("2d"));
         t.querySelectorAll("mark").forEach((m) => { const rg = document.createRange(); rg.selectNodeContents(m);
+          // centered on the ink of these words (their letters, not the line box)
+          cx.font = getComputedStyle(m).font; const mt = cx.measureText(m.textContent), inkMid = mt.fontBoundingBoxAscent + (mt.actualBoundingBoxDescent - mt.actualBoundingBoxAscent) / 2;
           const lines = []; [...rg.getClientRects()].forEach((r) => { if (r.width < 1) return; const L = lines.find((l) => Math.abs(l.top - r.top) < 4); if (L) { L.left = Math.min(L.left, r.left); L.right = Math.max(L.right, r.right); } else lines.push({ top: r.top, left: r.left, right: r.right, h: r.height }); });
           const total = lines.reduce((a, l) => a + l.right - l.left, 0) || 1, dur = 1300;
           lines.forEach((l) => { const b = document.createElement("span"); b.className = "hlb"; const pad = 4, w = l.right - l.left + pad * 2, d = dur * (l.right - l.left) / total;
-            Object.assign(b.style, { left: l.left - base.left - pad + "px", top: l.top - base.top - l.h * .06 + "px", width: w + "px", height: l.h * 1.12 + "px" });
+            Object.assign(b.style, { left: l.left - base.left - pad + "px", top: l.top - base.top + inkMid - l.h * .56 + "px", width: w + "px", height: l.h * 1.12 + "px" });
             if (animate) { b.style.transition = `clip-path ${d}ms ${delay === 0 ? "cubic-bezier(.5,0,.6,1)" : "linear"} ${delay}ms`; delay += d; } else b.classList.add("on");
             t.appendChild(b); });
           if (animate) delay += 250; });
